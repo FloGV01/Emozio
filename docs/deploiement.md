@@ -50,3 +50,9 @@ Rien ne s'y saisit, rien de réel n'y entre : ni journal, ni épisode, ni mémo,
    - une fois la nouvelle version déployée (Claude ne pousse qu'avec ton accord), rouvrir « Emozio TEST » et toucher le bandeau « Nouvelle version prête » ;
    - relancer « Vérifier mes données » : les tables de données ont les mêmes nombres qu'avant, `listes` et `meta` peuvent avoir grandi.
 6. **Pour finir** : supprimer l'icône « Emozio TEST » (cela supprime ses données, c'est voulu). L'icône « Emozio » n'est ni renommée ni déplacée, et son adresse ne change pas.
+
+## Un déploiement « Skipped »
+
+Le 17/11/2026, Netlify a marqué « Skipped » le déploiement de `main@f375235` (v12.1.2) et n'a rien construit : la production a gardé la v12.1.1. `netlify.toml` n'a aucune règle `ignore`, et `npm run test:utc` (la commande de build) passe en local. Les détails du déploiement demandent le compte Netlify.
+
+Pour savoir où en est un déploiement : comparer `curl https://<site>/js/version.js` à `public/js/version.js`, et lire la liste publique `https://app.netlify.com/projects/<site>/deploys` (« Published », « Skipped »). Si la production ne bouge pas, déclencher un déploiement dans Deploys, puis « Trigger deploy ».
