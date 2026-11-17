@@ -53,6 +53,6 @@ Rien ne s'y saisit, rien de réel n'y entre : ni journal, ni épisode, ni mémo,
 
 ## Un déploiement « Skipped »
 
-Le 17/11/2026, Netlify a marqué « Skipped » le déploiement de `main@f375235` (v12.1.2) et n'a rien construit : la production a gardé la v12.1.1. `netlify.toml` n'a aucune règle `ignore`, et `npm run test:utc` (la commande de build) passe en local. Les détails du déploiement demandent le compte Netlify.
+Le 17/11/2026, Netlify a marqué « Skipped » le déploiement de `main@f375235` (v12.1.2) et n'a rien construit : la limite gratuite de déploiements du compte était atteinte, et la production a gardé la v12.1.1. Un nouveau push ne sert à rien tant que la limite tient : attendre la remise à zéro (page Usage du compte) ou prendre des crédits, puis déclencher un déploiement. Chaque déploiement compte : regrouper les retouches avant de pousser. Ne jamais changer d'hébergeur : l'app installée et ses données sont liées à l'adresse exacte du site.
 
 Pour savoir où en est un déploiement : comparer `curl https://<site>/js/version.js` à `public/js/version.js`, et lire la liste publique `https://app.netlify.com/projects/<site>/deploys` (« Published », « Skipped »). Si la production ne bouge pas, déclencher un déploiement dans Deploys, puis « Trigger deploy ».
