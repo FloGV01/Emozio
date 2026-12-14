@@ -239,20 +239,25 @@ test('docs/decisions.md, l\'entrée v12.0.1 : les barres d\'En consultation à l
 
 // Relecture finale : le contraste d'un lien vert sur --surface-2 en clair, calculé depuis les jetons, est celui que donnent les
 // jetons, le contrôle et la documentation (la spec dit « environ 4,48 ») ; le commentaire de la carte dit son rayon, --r-carte.
-// v12.1 (tâche A) : les jetons 3a le portent à 4,73:1 (le lien, --accent-texte, plus foncé que l'accent) ; les jetons, le
-// contrôle et l'entrée v12.1.0 (tâche C) disent la valeur d'aujourd'hui, l'entrée v12.0.0 et la section v12 de integration.md
-// gardent celle de la v12, 4,49:1.
-test('le lien sur --surface-2 en clair : 4,73:1 (v12.1), calculé depuis les jetons, écrit dans les jetons et le contrôle ; 4,49:1 (v12) reste dans l\'histoire de la v12 ; le commentaire de la carte dit le rayon de --r-carte', () => {
+// v12.1 (tâche A) : les jetons 3a le portent à 4,73:1 (le lien, --accent-texte, plus foncé que l'accent) ; l'entrée v12.1.0
+// (tâche C) le dit, calculé depuis les jetons 3a (docs/design/retour-claude-design-v3/tokens-3a.css : la v13 a changé
+// tokens.css). v13 (palette A) : 4,79:1, que les jetons et le contrôle disent aujourd'hui. L'entrée v12.0.0 et la section v12
+// de integration.md gardent celle de la v12, 4,49:1.
+const fmt = (n) => `${n.toFixed(2).replace('.', ',')}:1`;
+test('le lien sur --surface-2 en clair : 4,79:1 (v13), calculé depuis les jetons, écrit dans les jetons et le contrôle ; 4,73:1 (v12.1) dans l\'entrée v12.1.0, 4,49:1 (v12) dans l\'histoire de la v12 ; le commentaire de la carte dit le rayon de --r-carte', () => {
   const css = doc('public', 'css', 'tokens.css');
   const { clair } = jetons(css);
-  const ecrit = `${contraste(clair['accent-texte'], clair['surface-2']).toFixed(2).replace('.', ',')}:1`;
-  assert.equal(ecrit, '4,73:1');
+  const ecrit = fmt(contraste(clair['accent-texte'], clair['surface-2']));
+  assert.equal(ecrit, '4,79:1');
+  const v121 = jetons(doc('docs', 'design', 'retour-claude-design-v3', 'tokens-3a.css')).clair;
+  const ecritV121 = fmt(contraste(v121['accent-texte'], v121['surface-2']));
+  assert.equal(ecritV121, '4,73:1');
   const lieux = {
-    'public/css/tokens.css': css,
-    'tests/aides/controle.js': doc('tests', 'aides', 'controle.js'),
-    'docs/decisions.md, entrée v12.1.0': entreeV121(),
+    'public/css/tokens.css': [css, ecrit],
+    'tests/aides/controle.js': [doc('tests', 'aides', 'controle.js'), ecrit],
+    'docs/decisions.md, entrée v12.1.0': [entreeV121(), ecritV121],
   };
-  for (const [nom, texte] of Object.entries(lieux)) {
+  for (const [nom, [texte, ecrit]] of Object.entries(lieux)) {
     const plat = texte.replace(/\s+/g, ' ');
     assert.ok(plat.includes(ecrit), `${nom} : ${ecrit} absent`);
     assert.doesNotMatch(plat, /4,48:1/, nom);
@@ -272,8 +277,9 @@ test('le lien sur --surface-2 en clair : 4,73:1 (v12.1), calculé depuis les jet
 });
 
 // v12.1 (14/11, spec 2026-11-14 §2, §4 et §6 ; tâche C) : l'entrée v12.1.0, la dernière. Ses jetons et ses contrastes sont
-// recalculés ici depuis tokens.css : chaque valeur écrite est celle des jetons (et celle du README de Claude Design, que
-// jetons.test.js compare aux jetons). La page du soir mesurée ne se donne pas pour chronométrée : les 30 s sont à la recette.
+// recalculés ici depuis les jetons 3a : chaque valeur écrite est celle des jetons (et celle du README de Claude Design).
+// v13 : tokens.css porte la palette A ; les jetons de la v12.1 se lisent dans docs/design/retour-claude-design-v3/tokens-3a.css,
+// la référence des écrans de l'émotion, gelés à ces valeurs (jetons.test.js). La page du soir mesurée ne se donne pas pour chronométrée : les 30 s sont à la recette.
 const deux = (n) => n.toFixed(2).replace('.', ',');
 test('docs/decisions.md, l\'entrée v12.1.0 : les quatre décisions du §2, les jetons 3a et leurs contrastes recalculés, ce qui disparaît, les écarts, ce qui attend l\'utilisateur', () => {
   const v121 = entreeV121();
@@ -293,8 +299,8 @@ test('docs/decisions.md, l\'entrée v12.1.0 : les quatre décisions du §2, les 
     ['**Carte des émotions**', '**disque agrandi**', 'Plus de « double capsule »', 'La lentille', '120 puis 108', 'le centrage sur le mot choisi restent'],
     ['**Tout dans la v12.1**', 'v12.0.1', 'accord explicite'],
   ].forEach((mots, i) => { for (const x of mots) assert.ok(decisions[i].includes(x), `décision ${i + 1} : ${x}`); });
-  // Les jetons 3a : chaque valeur de tokens.css, en clair puis en sombre.
-  const { clair, sombre } = jetons(doc('public', 'css', 'tokens.css'));
+  // Les jetons 3a : chaque valeur des jetons de la v12.1, en clair puis en sombre.
+  const { clair, sombre } = jetons(doc('docs', 'design', 'retour-claude-design-v3', 'tokens-3a.css'));
   const jet = section(v121, 'Les jetons 3a (spec §3.1, tâche A)');
   for (const n of ['bg', 'surface', 'surface-2', 'barre', 'line', 'contour', 'text', 'text-2', 'desactive', 'piste', 'fenetre', 'rond', 'accent', 'sur-accent',
     'accent-texte', 'donnee', 'donnee-1', 'donnee-2', 'donnee-3']) {

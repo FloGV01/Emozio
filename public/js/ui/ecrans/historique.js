@@ -10,7 +10,7 @@ import { html, useState, useRef, useEffect, useLayoutEffect } from '../lib.js';
 import { Entete } from '../composants/entete.js';
 import { Segmente } from '../composants/segmente.js';
 import { Pastilles } from '../composants/pastilles.js';
-import { coche, libelleChoix } from '../composants/coche.js';
+import { libelleChoix } from '../composants/coche.js';
 import { Icones } from '../icones.js';
 import { PointsZones } from '../composants/zones.js';
 import { repo } from '../../donnees.js';
@@ -68,11 +68,11 @@ function Extrait({ ex }) {
 }
 const IconeMemo = () => html`<span class="icone-memo" role="img" aria-label="avec mémo vocal">${Icones.onde()}</span>`;
 
-// Bascule indépendante dans un groupe de pastilles (« Avec explosions », « Avec notes »).
+// Bascule indépendante dans un groupe de pastilles (« Avec explosions », « Avec notes ») ; choisie, sans coche (v13).
 function Bascules({ etiquette, choix, f, majF }) {
   return html`<div class="pastilles souples" role="group" aria-label=${etiquette}>
     ${choix.map((c) => html`<button type="button" class="pastille" aria-pressed=${f[c.cle] ? 'true' : 'false'}
-      onClick=${() => majF(c.cle)(!f[c.cle])}>${coche()}<span class="texte-pastille">${libelleChoix(c.libelle)}</span></button>`)}
+      onClick=${() => majF(c.cle)(!f[c.cle])}><span class="texte-pastille">${libelleChoix(c.libelle)}</span></button>`)}
   </div>`;
 }
 

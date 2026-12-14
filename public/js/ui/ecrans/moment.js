@@ -407,7 +407,7 @@ export function Moment({ id = null }) {
         <h1 class="titre-mot" ref=${titre} tabindex="-1">Mon mot</h1>
         <${FormulaireMot} idBase=${vue.id ? `mot-${vue.id.replace(/:/g, '-')}` : 'mot-neuf'} mot=${mot} cree=${Boolean(sien)} enGarde=${enGarde}
           surZone=${choisirZoneDuMot} surNom=${(libelle) => completerMot({ libelle })}
-          surFamille=${(famille) => completerMot({ famille })} surDefinition=${(texte) => completerMot({ definition: texte })} />
+          surFamille=${(famille) => completerMot({ famille })} surDefinition=${(texte) => completerMot({ definition: texte })} coche=${true} />
       </div>
       ${sien && html`<div class="pied-mot">
         <button type="button" class="continuer" aria-label="Continuer" aria-disabled=${ariaGarde}
@@ -445,7 +445,7 @@ export function Moment({ id = null }) {
           <h2 class="titre-faisais" id="titre-faisais">${Icones.ceQueJeFaisais()}<span>Ce que je faisais</span></h2>
           ${donnees && html`<div class="choix-faisais" aria-disabled=${ariaGarde}>
             <${PastillesMultiples} etiquette="Ce que je faisais" options=${options(donnees.items, 'activiteMoment', releve.faisais)}
-              valeurs=${releve.faisais} surChoix=${choisirFaisais} />
+              valeurs=${releve.faisais} surChoix=${choisirFaisais} coche=${true} />
           </div>`}
         </section>
         ${exercices.length > 0 && html`<${PourCeMoment} exercices=${exercices} ariaGarde=${ariaGarde} surExercice=${lancerExercice} />`}

@@ -1,15 +1,17 @@
-/* Jetons de design. v12.1 (spec docs/superpowers/specs/2026-11-14-emozio-v12-1-design.md, §3.1 ; valeurs de Claude Design,
-   docs/design/retour-claude-design-v3/tokens-3a.css, « 3a · Bandeau, tout en rondeur ») : une base presque blanche, des
-   surfaces teintées d'un bleu pétrole pâle (en sombre, un fond presque noir et des surfaces pétrole profond), à la police
-   système (choix de l'utilisateur, 20/10 : rien à télécharger). Une seule couleur d'accent, le bleu pétrole (v12.1 ; le vert
-   « B » de la v12 avant), qui veut dire « choisi » ou « agir », jamais une valeur, jamais « fait » ni « réussi ». Les
-   rubriques n'ont plus de couleur à elles : la couleur ne dit qu'une émotion (les 4 zones, et les 7 familles dans l'Analyse
-   et Réglages › Émotions), en plus de l'accent et de --danger. Le thème suit le réglage de l'iPhone (prefers-color-scheme).
+/* Jetons de design. v13 (spec docs/superpowers/specs/2026-12-14-emozio-v13-design.md, §3.1 à §3.3 : la palette A) : une base
+   presque blanche aux surfaces vert pâle (en sombre, un vert sapin profond), à la police système (choix de l'utilisateur,
+   20/10 : rien à télécharger). Une seule couleur d'accent, le citron (v13 ; le bleu pétrole de la v12.1 et le vert « B » de la
+   v12 avant), qui veut dire « choisi » ou « agir », jamais une valeur, jamais « fait » ni « réussi ». En aplat, il porte un
+   anneau de 2 px (--anneau-choix) : sapin en clair, où le citron seul n'a que 1,26:1 sur le fond ; jamais un trait ni un
+   indicateur en clair (spec §3.2). Un choix fait n'a plus de coche, sauf sur les écrans de l'émotion (.moment-plein), gelés
+   aux valeurs de la v12.1 (--moment-*, plus bas). Les rubriques n'ont pas de couleur à elles : la couleur ne dit qu'une
+   émotion (les 4 zones, et les 7 familles dans l'Analyse et Réglages › Émotions), en plus de l'accent et de --danger. Le
+   thème suit le réglage de l'iPhone (prefers-color-scheme).
 
    Les familles et les zones ont six rôles, lus par leurs classes (.emo-*, .zone-*) sous des noms courts :
    --c-X         icône, point, graphique (≥ 3:1 sur le fond) ;
    --c-X-fill    fond du choix fait ;
-   --c-X-on      texte et coche sur -fill (AA) ;
+   --c-X-on      texte sur -fill (AA ; et la coche, sur les écrans de l'émotion) ;
    --c-X-tint    fond teinté ;
    --c-X-tint-2  teinte plus soutenue ;
    --c-X-text    texte coloré (AA sur le fond, les cartes et la teinte).
@@ -17,37 +19,58 @@
 :root {
   color-scheme: light dark;
 
-  /* Base (spec v12 §5.2 ; valeurs 3a en v12.1). --surface : les cartes, le bandeau d'Aujourd'hui, et le fond d'un choix non
-     fait. --surface-2 : un remplissage discret, jamais un choix ; un lien (--accent-texte) y garde 4,73:1 en clair (v12.1 :
-     4,49:1 en v12, sous 4,5 ; la règle « jamais sur --surface-2 » est gardée, par prudence). --barre : la bande du bas et les
-     onglets. --line : les filets décoratifs. --contour : ce qui se touche sans être choisi (choix non faits, champs, roues), à
-     3:1 au moins sur le fond, la carte et --surface-2. --text-2 : AA sur le fond, la carte et --surface-2. */
-  --bg: #f8f9fa;
-  --surface: #e8f1f4;
-  --surface-2: #dae8ed;
-  --barre: #f1f6f8;
-  --line: #c3d6dd;
-  --contour: #627a83;
-  --text: #0a1c22;
-  --text-2: #40535a;
-  --desactive: #b7c9d0;
+  /* Base (spec v12 §5.2 ; valeurs 3a en v12.1 ; palette A en v13, spec §3.1). --surface : les cartes, le bandeau d'Aujourd'hui,
+     et le fond d'un choix non fait. --surface-2 : un remplissage discret, jamais un choix ; un lien (--accent-texte) y garde
+     4,79:1 en clair (v13 ; 4,73:1 en v12.1, 4,49:1 en v12, sous 4,5 : la règle « jamais sur --surface-2 » est gardée, par
+     prudence). --barre : la bande du bas et les onglets. --line : les filets décoratifs. --contour : ce qui se touche sans être
+     choisi (choix non faits, champs, roues), à 3:1 au moins sur le fond, la carte et --surface-2. --text-2 : AA sur le fond, la
+     carte et --surface-2. --barre, --desactive, --piste et la rampe --donnee-1 à 3 sont dérivés de la base (carte
+     « couleurs » du plan v13). */
+  --bg: #fdfefc;
+  --surface: #eef6ea;
+  --surface-2: #e1eed9;
+  --barre: #f6faf3;
+  --line: #d3e3cc;
+  --contour: #5d7f6b;
+  --text: #0e3b2e;
+  --text-2: #3a6656;
+  --desactive: #c0ccc7;
   /* La roue de choix : une piste (la teinte de --surface, en pilule depuis la v12.1), et au milieu une fenêtre, neutre tant
      que rien n'est noté, détachée par une ombre légère (la maquette ; un contour de plus doublerait celui de la piste). */
-  --piste: #e8f1f4;
+  --piste: #eef6ea;
   --fenetre: #ffffff;
   --fenetre-ombre: 0 1px 3px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(0, 0, 0, .08);
   /* Un rond neutre autour d'une icône (‹ › de l'en-tête d'Aujourd'hui, v12) : blanc sur le bandeau en clair, détaché par une
      ombre légère, par un filet en sombre. Jamais l'accent : un rond appartient aux émotions (spec §5.3). */
   --rond: #ffffff;
   --rond-ombre: 0 1px 3px rgba(0, 0, 0, .10), 0 0 0 .5px rgba(0, 0, 0, .10);
-  /* L'accent, le bleu pétrole (v12.1, spec §3.2 ; le vert B de la v12 avant) : l'aplat d'un choix fait ou d'une action, le
-     texte et la coche posés dessus (--sur-accent : 4,55:1 en clair, très juste : ne pas éclaircir --accent sans passer
-     --sur-accent au foncé), et le texte d'un lien ou d'une icône qui ouvre quelque chose (--accent-texte, plus foncé que
-     --accent en clair : AA sur le fond, les surfaces teintées et la barre). Jamais un rond ni un point sans icône : ronds et
-     bulles appartiennent aux émotions ; seul un bouton rond qui porte une icône (le ▶ du lecteur) peut le porter. */
-  --accent: #2e7f99;
-  --sur-accent: #ffffff;
-  --accent-texte: #1f6c85;
+  /* L'accent, le citron (v13, spec §3.2 ; le bleu pétrole en v12.1, le vert B en v12) : l'aplat d'un choix fait ou d'une
+     action et le texte posé dessus (--sur-accent, le sapin : 9,76:1), et, en vert, le texte d'un lien ou d'une icône qui ouvre
+     quelque chose (--accent-texte : AA sur le fond, les surfaces teintées et la barre ; le citron lui-même en sombre). Le citron
+     n'a que 1,26:1 sur le fond clair et 1,16:1 sur la carte : en aplat, il porte toujours l'anneau --anneau-choix ; jamais un
+     trait, un bord, un focus ni un indicateur en clair (--focus, --anneau-choix ou --accent-texte à sa place). Jamais un rond
+     ni un point sans icône : ronds et bulles appartiennent aux émotions ; seul un bouton rond qui porte une icône (le ▶ du
+     lecteur) peut le porter. */
+  --accent: #c6f36b;
+  --sur-accent: #0e3b2e;
+  --accent-texte: #1b7447;
+  /* L'anneau d'un aplat d'accent (un choix fait, un bouton plein, la fenêtre notée d'une roue, l'interrupteur allumé) : 2 px
+     à l'intérieur, sapin en clair (9,76:1 sur le citron), transparent en sombre, où le citron tient seul (9,76:1 sur la carte).
+     Il distingue aussi un choix d'une émotion (la zone jaune est à 0,106 du citron) : il s'applique quand l'aplat prend la
+     couleur d'une zone ou d'une famille (--c-fill). Ce qui dit « choisi » sans la couleur : aria-pressed, la graisse (600, 700
+     pour un chiffre), cet anneau, et le contour d'un choix non fait. 3 px en --text avec « Augmenter le contraste ». Ne pas
+     l'appeler --anneau : ce nom est le focus des écrans de l'émotion. */
+  --anneau-choix: #0e3b2e;
+  --anneau-epaisseur: 2px;
+  /* Le focus du clavier (:focus-visible, un champ au focus) : sapin en clair, citron en sombre. */
+  --focus: #0e3b2e;
+  /* Le verre (spec §3.4, tâche 2) : fin (70 %) et épais (84 %) en clair, 66 % et 82 % en sombre, un liseré, une ombre portée
+     et le voile d'une feuille ou d'une confirmation. */
+  --verre: rgba(253, 254, 252, .70);
+  --verre-epais: rgba(253, 254, 252, .84);
+  --verre-bord: rgba(255, 255, 255, .70);
+  --ombre: 0 10px 30px rgba(14, 59, 46, .16);
+  --scrim: rgba(14, 59, 46, .34);
   /* Alias gardés : leurs usages basculent sur l'accent sans être touchés. Les écrans de l'émotion (.moment-plein) et
      « Réveil la nuit » (.ecran-noir) les redéclarent à l'encre, avec l'accent. */
   --action: var(--accent);
@@ -56,12 +79,12 @@
      box-shadow: inset. Sur une carte (--surface), il a la couleur de la carte : seul son contour le détache, c'est voulu. */
   --fond-choix: var(--surface);
   /* L'encre des graphiques (spec §5.5) : tout ce qui n'est pas une émotion. Une rampe à 3 pas, du plus discret au plus
-     marqué ; le pas le plus discret prend un contour en --donnee-2. v12.1 : à peine teintée de la base pétrole, jamais
-     l'accent. */
-  --donnee: #3c525c;
-  --donnee-1: #bdcfd6;
-  --donnee-2: #657e87;
-  --donnee-3: #1f343c;
+     marqué ; le pas le plus discret prend un contour en --donnee-2. v12.1 : à peine teintée de la base pétrole ; v13 : de la
+     base sapin (--donnee à 7,2:1 sur la carte), jamais l'accent. */
+  --donnee: #32584d;
+  --donnee-1: #c7d2ce;
+  --donnee-2: #66837a;
+  --donnee-3: #0e3b2e;
 
   /* Roue des émotions (v7, spec §4.1) : la teinte de chaque famille vient de la roue de l'utilisateur, ajustée
      pour AA, sur la recette du lot 2b (OKLCH : accent L 0,60 en clair et 0,78 en sombre, texte 0,46 et 0,80).
@@ -88,13 +111,22 @@
   --c-zone-bleu: #577bd7; --c-zone-bleu-fill: #789fff; --c-zone-bleu-on: #0d111b; --c-zone-bleu-tint: #e7efff; --c-zone-bleu-tint-2: #d2e0ff; --c-zone-bleu-text: #3150a9;
   --c-zone-vert: #009860; --c-zone-vert-fill: #4ce39b; --c-zone-vert-on: #09140e; --c-zone-vert-tint: #dff5e7; --c-zone-vert-tint-2: #c2ebd2; --c-zone-vert-text: #006941;
 
-  /* Les écrans de l'émotion (v11, spec §9) : ils suivent le thème, comme le reste de l'app. En clair, le fond d'Aujourd'hui,
+  /* Les écrans de l'émotion (v11, spec §9) : ils suivent le thème, comme le reste de l'app. En clair, le fond gris clair,
      des cartes blanches, le verre blanc translucide, les ronds pleins à l'encre (prototype-clair.css ; v12 puis v12.1 :
      l'encre et le voile suivent la base) ; en sombre, la base pétrole profond (v12.1 ; le noir de How We Feel avant). Les
      bulles et leur texte noir n'en dépendent pas. Ils n'ont pas d'accent (spec v12, §5.6 ; .moment-plein, ecrans.css).
-     --moment-voile se lit en rgba(var(--moment-voile), alpha) : le voile du haut de la carte, à la couleur du fond. */
+     --moment-voile se lit en rgba(var(--moment-voile), alpha) : le voile du haut de la carte, à la couleur du fond.
+     v13 (spec §2.1 a) : ces écrans sont gelés aux valeurs de la v12.1 (palette 3a), en clair et en sombre. Le fond, les
+     surfaces, les textes et le filet de la base 3a sont recopiés ici (--moment-fond… --moment-ligne), et .moment-plein
+     (ecrans.css) redéclare --bg, --surface, --surface-2, --text, --text-2 et --line sur eux. Tous en valeurs : un var(--text-2)
+     se résoudrait ici, sur la racine, au vert de la v13. */
+  --moment-fond: #f8f9fa;
+  --moment-surface: #e8f1f4;
+  --moment-surface-2: #dae8ed;
   --moment-texte: #0a1c22;
-  --moment-gris: var(--text-2);
+  --moment-texte-2: #40535a;
+  --moment-ligne: #c3d6dd;
+  --moment-gris: #40535a;
   --moment-verre: rgba(255, 255, 255, .78);
   --moment-verre-carte: rgba(255, 255, 255, .78);
   --moment-verre-texte: #0a1c22;
@@ -103,9 +135,9 @@
   /* Le rond « Continuer », « Terminer » et le rond d'« Ajouter mon mot » : le plein, et son texte (ou sa flèche). */
   --moment-plein: #0a1c22;
   --moment-plein-on: #f8f9fa;
-  --moment-choix: var(--surface);
-  --moment-contour: var(--contour);
-  --moment-filet: var(--line);
+  --moment-choix: #e8f1f4;
+  --moment-contour: #627a83;
+  --moment-filet: #c3d6dd;
   --moment-focus: #0a1c22;
 
   /* « Effacer définitivement », dernier pas de « Tout effacer » : le seul bouton rouge de l'app, hors du lot 2b, gardé
@@ -185,27 +217,39 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #080b0d;
-    --surface: #10252c;
-    --surface-2: #19353f;
-    --barre: #0c181d;
-    --line: #24434e;
-    --contour: #6c8c97;
-    --text: #f3f8f9;
-    --text-2: #9fb7bf;
-    --desactive: #33505a;
-    --piste: #10252c;
-    --fenetre: #2f5563;
+    --bg: #0a2c22;
+    --surface: #0e3b2e;
+    --surface-2: #134a3a;
+    --barre: #0c3428;
+    --line: #1b5442;
+    --contour: #6f9f89;
+    --text: #eef6ea;
+    --text-2: #b9d3c4;
+    --desactive: #456156;
+    --piste: #0e3b2e;
+    --fenetre: #276651;
     --fenetre-ombre: inset 0 0 0 .5px rgba(255, 255, 255, .10);
-    --rond: #19353f;
+    --rond: #134a3a;
     --rond-ombre: inset 0 0 0 .5px rgba(255, 255, 255, .10);
-    --accent: #62cbe8;
-    --sur-accent: #04161c;
-    --accent-texte: #62cbe8;
-    --donnee: #a8bec6;
-    --donnee-1: #2b4751;
-    --donnee-2: #7a939c;
-    --donnee-3: #e2edf0;
+    --accent: #c6f36b;
+    --sur-accent: #0e3b2e;
+    --accent-texte: #c6f36b;
+    --anneau-choix: transparent;
+    --focus: #c6f36b;
+    --verre: rgba(10, 44, 34, .66);
+    --verre-epais: rgba(10, 44, 34, .82);
+    --verre-bord: rgba(255, 255, 255, .10);
+    --ombre: 0 10px 30px rgba(0, 0, 0, .55);
+    --scrim: rgba(0, 0, 0, .55);
+    /* La rampe de l'encre en sombre (v13, recalculée au lot 1 sur l'axe sapin, entre --surface et --text) : --donnee (#86a898,
+       la maquette) n'a que 4,79:1 sur la carte, contre 8,20 en v12.1 ; la rampe se resserre donc pour garder les écarts de la
+       v12.1. Pas discret à 1,42:1 sur la carte, cerclé de --donnee-2 à 3,55:1 ; moyen et haut à 2,60:1 l'un de l'autre (≥ 2,5),
+       discret et moyen à 2,50:1 (≥ 2,4) ; le haut à 1,92:1 de --donnee (< 2 : le losange Bien-être et « nuit bien » ne se
+       distinguent que par la forme, comme en v12.1). */
+    --donnee: #86a898;
+    --donnee-1: #2a5245;
+    --donnee-2: #738f82;
+    --donnee-3: #d4e1d4;
 
     --c-emo-colere: #ff968a; --c-emo-colere-tint: #321411; --c-emo-colere-tint-2: #461d19; --c-emo-colere-text: #ffa196;
     --c-emo-degout: #ff9b5a; --c-emo-degout-tint: #301605; --c-emo-degout-tint-2: #442007; --c-emo-degout-text: #ffa56d;
@@ -220,7 +264,12 @@
     --c-zone-bleu: #789fff; --c-zone-bleu-tint: #131d36; --c-zone-bleu-tint-2: #1c2a4c; --c-zone-bleu-text: #a0bcff;
     --c-zone-vert: #4ce39b; --c-zone-vert-tint: #032515; --c-zone-vert-tint-2: #03351f; --c-zone-vert-text: #44dd95;
 
+    --moment-fond: #080b0d;
+    --moment-surface: #10252c;
+    --moment-surface-2: #19353f;
     --moment-texte: #f3f8f9;
+    --moment-texte-2: #9fb7bf;
+    --moment-ligne: #24434e;
     --moment-gris: #9fb7bf;
     --moment-verre: #10252c;
     --moment-verre-carte: rgba(16, 37, 44, .85);
@@ -241,12 +290,18 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --duree: 0ms; --duree-anim: 0ms; --duree-glisse: 0ms; }
 }
+/* « Augmenter le contraste » (spec v13 §3.3) : l'anneau d'un aplat passe à 3 px, à la couleur du texte, dans les deux thèmes.
+   Les écrans de l'émotion et « Réveil la nuit » gardent le leur, transparent (ils le redéclarent). */
+@media (prefers-contrast: more) {
+  :root { --anneau-choix: var(--text); --anneau-epaisseur: 3px; }
+}
 /* Un écran noir dans les deux thèmes : « Réveil la nuit » (v10, spec §5.2), dont le noir sert à ne pas éclairer la chambre.
    Les jetons de base y gardent le noir neutre du thème sombre de la v12, sans la teinte pétrole de la v12.1 (spec v12.1
    §3.1 : .ecran-noir ne change pas), pour les choix et les textes qu'ils portent, et l'accent n'y entre pas (v12, spec
    §5.2) : la nuit ne s'éclaire jamais à l'accent, ses actions restent à l'encre. --action et --action-on sont redéclarés
    ici, en valeurs : sur la racine, ils valent déjà l'accent. Un choix non fait y reste transparent. Les écrans de
-   l'émotion, noirs ainsi de la v9 à la v10, suivent le thème depuis la v11 (--moment-*, ci-dessus). */
+   l'émotion, noirs ainsi de la v9 à la v10, suivent le thème depuis la v11 (--moment-*, ci-dessus). v13 : la nuit garde ses
+   valeurs (spec §3.1) ; son aplat, à l'encre, n'a pas d'anneau, et son focus est l'encre de son action (il l'était déjà). */
 .ecran-noir {
   color-scheme: dark;
   --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --barre: #161618; --line: #38383a; --contour: #7c7c80;
@@ -254,6 +309,7 @@
   --fenetre-ombre: inset 0 0 0 .5px rgba(255, 255, 255, .10);
   --accent: #eaebed; --sur-accent: #000000; --accent-texte: #eaebed;
   --action: #eaebed; --action-on: #000000; --fond-choix: transparent;
+  --anneau-choix: transparent; --focus: #eaebed;
 }
 
 /* Teinte locale d'une famille d'émotions ou d'une zone : les composants lisent ses six rôles sous des noms courts (--c,

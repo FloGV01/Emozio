@@ -258,7 +258,7 @@ test('bandeau « Nouvelle version prête » : « J\'ai fini pour ce soir », la 
 // ---------- Grand texte ----------
 
 test('grand texte (17 à 28 px, 390 et 375) : rien ne sort des cartes, choix faits compris ; les titres des demi-cartes ont un interligne à leur taille, puis Contact et Sport passent l\'un sous l\'autre', async ({ page }) => {
-  // Les choix les plus larges, faits : leur coche compte.
+  // Les choix les plus larges, faits (leur coche comptait jusqu'à la v12.1 ; v13 : plus de coche, leur graisse compte).
   await toucher(page, 'Lieu', 'Congé / repos');
   await toucher(page, 'Sommeil', 'Moyen');
   await toucher(page, 'Contact humain', 'Non');
@@ -583,7 +583,9 @@ test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre 
     expect(difficile.largeur).toBeGreaterThanOrEqual(112);
     expect(difficile.largeur).toBeLessThanOrEqual(114);
     expect(difficile.lignes, 'Moment difficile sur deux lignes').toBe(2);
-    expect([emotion.fond, emotion.texte, emotion.contour], `${schema} · Émotion, seul aplat d'accent`).toEqual([rgb(t.accent), rgb(t['sur-accent']), 'none']);
+    // v13 : l'aplat porte l'anneau de 2 px (--anneau-choix : sapin en clair, transparent en sombre).
+    const anneau = `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+    expect([emotion.fond, emotion.texte, emotion.contour], `${schema} · Émotion, seul aplat d'accent`).toEqual([rgb(t.accent), rgb(t['sur-accent']), anneau]);
     for (const x of [difficile, episode]) {
       expect([x.fond, x.texte, x.contour], `${schema} · ${x.nom}, neutre`).toEqual([rgb(t.surface), rgb(t.text), `${rgb(t.contour)} 0px 0px 0px 1px inset`]);
     }

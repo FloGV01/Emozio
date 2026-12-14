@@ -26,11 +26,12 @@ const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 const rgbCase = (libelle) => rgb(caseDe(libelle));
 // Les couleurs des écrans de l'émotion, lues dans les jetons (--moment-*) : le noir et le blanc de How We Feel en sombre, le
 // gris clair d'Aujourd'hui et le noir en clair jusqu'à la v12 ; la base 3a en v12.1 (fond #080b0d et encre #f3f8f9 en sombre,
-// fond #f8f9fa et encre #0a1c22 en clair). Le texte des bulles reste noir dans les deux thèmes.
+// fond #f8f9fa et encre #0a1c22 en clair), gelée depuis la v13 (--moment-fond : le fond de l'app passe à la palette A). Le
+// texte des bulles reste noir dans les deux thèmes.
 const J = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const MOMENT = {
-  dark: { fond: rgb(J.sombre.bg), encre: rgb(J.sombre['moment-texte']), verre: rgb(J.sombre['moment-verre']), bas: rgb(J.sombre['moment-carte-bas']), focus: rgb(J.sombre['moment-focus']) },
-  light: { fond: rgb(J.clair.bg), encre: rgb(J.clair['moment-texte']), bas: rgb(J.clair['moment-carte-bas']), focus: rgb(J.clair['moment-focus']) },
+  dark: { fond: rgb(J.sombre['moment-fond']), encre: rgb(J.sombre['moment-texte']), verre: rgb(J.sombre['moment-verre']), bas: rgb(J.sombre['moment-carte-bas']), focus: rgb(J.sombre['moment-focus']) },
+  light: { fond: rgb(J.clair['moment-fond']), encre: rgb(J.clair['moment-texte']), bas: rgb(J.clair['moment-carte-bas']), focus: rgb(J.clair['moment-focus']) },
 };
 const ouvrir = async (page) => {
   await aller(page, '#/moment');

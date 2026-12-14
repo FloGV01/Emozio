@@ -28,13 +28,13 @@
   flex: none; width: var(--cible); height: var(--cible); display: grid; place-items: center;
   border: 1px solid var(--contour); border-radius: 999px; background: var(--surface); color: var(--text);
 }
-.bouton-loupe[aria-expanded="true"] { border-color: var(--action); color: var(--accent-texte); }
+.bouton-loupe[aria-expanded="true"] { border-color: var(--accent-texte); color: var(--accent-texte); }
 .bouton-loupe svg { width: 20px; height: 20px; }
 .champ-recherche {
   flex: 1; min-width: 0; min-height: var(--cible); padding: 0 12px; border-radius: var(--r-moyen);
   border: 1px solid transparent; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour);
 }
-.champ-recherche:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.champ-recherche:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .bouton-filtrer { margin-left: auto; padding: 0 4px 0 8px; gap: 2px; }
 .bouton-filtrer svg { width: 16px; height: 16px; stroke-width: 2; transition: transform var(--duree); }
 .bouton-filtrer[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -349,7 +349,7 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
 .element-liste { display: flex; align-items: center; gap: 2px; min-height: var(--cible-grille); padding: 0 4px 0 16px; }
 .libelle-element { flex: 1; min-width: 0; text-align: left; border: 0; background: none; min-height: var(--cible); padding: 0; font-size: var(--t-corps); line-height: 1.3; color: var(--text); display: flex; align-items: center; }
 .element-liste.archive .libelle-element { color: var(--text-2); }
-.element-liste input { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 8px; border-color: var(--action); }
+.element-liste input { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 8px; border-color: var(--accent-texte); }
 .ordre { display: flex; }
 .fleche { width: var(--cible); height: var(--cible); border: 0; background: none; color: var(--text); display: grid; place-items: center; padding: 0; }
 .fleche svg { width: 18px; height: 18px; }
@@ -557,7 +557,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .deux-colonnes .tete-textes { font-size: var(--t-sous); }
 /* Très grand texte (mesuré dans WebKit, à 390 et 375 de large) : quand une carte n'a plus 13,5 em, Lieu passe sur deux
    colonnes, et les segments (Mal · Moyen · Bien, Oui · Partiel · Non) resserrent leurs marges et passent à la ligne
-   plutôt que de déborder : rien ne sort de sa carte, le choix fait et sa coche compris. */
+   plutôt que de déborder : rien ne sort de sa carte, le choix fait compris. */
 @container carte (max-width: 13.5em) {
   .carte-champ .pastilles:not(.chiffres) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .carte-champ .segmente { flex-wrap: wrap; }
@@ -750,7 +750,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .tableau-traitement tbody th { text-align: left; font-weight: 600; padding-left: 0; }
 .nom-medicament { border: 0; background: none; padding: 0; min-height: var(--cible); font: inherit; font-weight: 600; color: var(--accent-texte); text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 /* Le panneau d'édition, posé dans la carte : sur le fond de l'écran (v12), et non sur --surface-2, où son lien (l'accent)
-   « Fermer » passait sous 4,5:1 en clair en v12 (spec §5.3 ; 4,73:1 depuis la v12.1, la règle est gardée). */
+   « Fermer » passait sous 4,5:1 en clair en v12 (spec §5.3 ; 4,73:1 en v12.1, 4,79:1 en v13, la règle est gardée). */
 .edition-traitement { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-moyen); background: var(--bg); }
 .doses-moments { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .doses-moments { align-items: end; }
@@ -784,7 +784,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .actions-flottantes .action-bande svg { width: 20px; height: 20px; flex: none; }
 .actions-flottantes .action-bande { gap: 7px; padding: 0 .6em 0 10px; }
 .actions-flottantes .action-bande.moment-difficile { flex: none; width: 6.65rem; padding: 0 8px; line-height: 1.15; white-space: normal; }
-.actions-flottantes .action-bande.moment { flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent); box-shadow: none; }
+.actions-flottantes .action-bande.moment { flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); }
 .actions-flottantes .action-bande.moment .libelle-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .actions-flottantes .fab { flex: 1 1 0; justify-content: center; gap: .3em; padding: 0 8px; }
 .actions-flottantes .fab svg { width: 1.2em; height: 1.2em; flex: none; }
@@ -899,12 +899,24 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    un bleu pétrole, voisin de la zone bleue). --action et --action-on sont redéclarés : sur la racine, ils valent déjà
    l'accent. Leurs choix et leurs champs gardent un fond plein, sans contour.
    Dans une carte (« Pour récupérer, je… », à l'écran 3), ce fond plein est --surface-2, comme en v11 : sur --surface,
-   « Arrêter », sans contour, ne serait plus qu'un mot sur la carte (relecture de la tâche 3). */
+   « Arrêter », sans contour, ne serait plus qu'un mot sur la carte (relecture de la tâche 3).
+   v13 (spec §2.1 a et b) : ces écrans sont gelés aux couleurs de la v12.1. La base y est redéclarée sur les --moment-* de la
+   v12.1 (tokens.css, en valeurs), l'aplat à l'encre n'a pas d'anneau, le focus reste à l'encre, et un choix fait y garde sa
+   coche (coche.js, ci-dessous). */
 .moment-plein {
+  --bg: var(--moment-fond); --surface: var(--moment-surface); --surface-2: var(--moment-surface-2);
+  --text: var(--moment-texte); --text-2: var(--moment-texte-2); --line: var(--moment-ligne);
   --accent: var(--moment-plein); --sur-accent: var(--moment-plein-on); --accent-texte: var(--moment-plein);
   --action: var(--moment-plein); --action-on: var(--moment-plein-on);
   --fond-choix: var(--surface); --contour: transparent;
+  --anneau-choix: transparent; --focus: var(--moment-focus);
 }
+/* La coche d'un choix fait (coche.js), devant son libellé, sur ces écrans seulement (v13 : ailleurs, un choix fait n'en a
+   plus). Une pastille souple non choisie garde la place de la coche dans ses marges, moitié de chaque côté (--demi-coche =
+   (coche 16 + écart 6) / 2) : le choix fait ne s'élargit pas et ne pousse pas ses voisins. */
+.moment-plein .pastille { --demi-coche: 11px; }
+.moment-plein [aria-pressed="true"] > .coche { display: inline-flex; }
+.moment-plein .pastilles.souples .pastille:not([aria-pressed="true"]) > .coche + * { margin-inline: var(--demi-coche); }
 .moment-plein .carte { --fond-choix: var(--surface-2); }
 /* Les boutons en verre, en haut (visuel §1.2 et §2.9) : capsules de 48 × 44, à 16 du bord, juste sous la barre d'état ;
    « verre » sombre, un liseré clair et une ombre intérieure (blanc translucide en clair, plus bas). Sur la carte,
@@ -1344,8 +1356,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 }
 .ligne-element-actions { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 7px; }
 /* Le petit bouton lecture d'une ligne (les favoris, les listes des entrées) : une icône d'accent sans fond (v12, spec §5.4 :
-   une seule action en aplat par vue), dans une cible de 48. */
-.bouton-lecture.petit { width: 48px; height: 48px; background: none; color: var(--accent-texte); }
+   une seule action en aplat par vue), dans une cible de 48. Sans aplat, sans l'anneau du rond plein (v13). */
+.bouton-lecture.petit { width: 48px; height: 48px; background: none; box-shadow: none; color: var(--accent-texte); }
 .bouton-lecture.petit svg { width: 26px; height: 26px; }
 /* L'écran Programme (v8) : la présentation en 15 --text-2, une carte par étape (son titre 17/600 en tête, puis ses
    séances en rangées de liste 2b, chevron), la ligne fixe en bas. Une séance faite : une coche à l'encre (v12, spec §5.3 :
@@ -1367,10 +1379,11 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .ligne-exercice > svg { flex: none; width: 16px; height: 16px; color: var(--contour); }
 .ligne-fixe { font-size: var(--t-sous); line-height: 1.4; color: var(--text-2); text-align: center; padding: 2px 0 8px; }
 /* Le bouton lecture rond (v8) : l'accent (v12, spec §5.3 : une icône dit que c'est une commande, pas une émotion), comme
-   « Commencer » ; 84 au centre de l'anneau avant de commencer. « Réveil la nuit » l'éteint (--c-fill, .parcours.ecran-noir). */
+   « Commencer », avec l'anneau d'un aplat (v13) ; 84 au centre de l'anneau avant de commencer. « Réveil la nuit » l'éteint
+   (--c-fill, .parcours.ecran-noir), sans anneau. */
 .bouton-lecture {
   position: relative; flex: none; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); display: grid; place-items: center;
+  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); display: grid; place-items: center;
 }
 .bouton-lecture svg { width: 28px; height: 28px; stroke-width: 2.2; }
 .bouton-lecture.grand { width: 84px; height: 84px; }
@@ -1458,7 +1471,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    3:1 sur la carte et --surface-2 (spec §5.2 ; 3,47:1 et 3,21:1), plus sombre que le texte : la nuit n'éclaire pas. */
 .parcours.ecran-noir {
   color: var(--text);
-  --text: #8e8f92; --text-2: #87888b; --action: #8e8f92; --accent: #8e8f92; --accent-texte: #8e8f92;
+  --text: #8e8f92; --text-2: #87888b; --action: #8e8f92; --accent: #8e8f92; --accent-texte: #8e8f92; --focus: #8e8f92;
   --surface: #141517; --surface-2: #1c1d1f; --line: #2a2b2d; --contour: #6a6c70;
   --c: #5c5e62; --c-fill: #303235; --c-on: #c4c5c8; --c-tint: #0e0f10; --c-tint-2: #16171a; --c-text: #8e8f92;
 }
@@ -1474,7 +1487,10 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    texte), le volume avec sa cible de 44, le temps restant de la concentration en grand, « Arrêter » de toute la largeur.
    Le volume, comme sur iOS (v12, spec §5.3) : la partie remplie de la piste à l'accent, le reste en --contour (3:1 sur le fond),
    et le bouton blanc, détaché par une ombre et un filet. --part (de 0 à 1, posée par sons.js) mène la partie remplie jusqu'au
-   centre du bouton, qui va de 14 px du bord gauche à 14 px du bord droit. */
+   centre du bouton, qui va de 14 px du bord gauche à 14 px du bord droit. v13 (spec §3.2) : le citron n'est jamais un trait en
+   clair ; la partie remplie passe au vert du texte d'action (--accent-texte, le citron en sombre), le reste au filet (--line :
+   4,30:1 entre les deux en clair, 6,87:1 en sombre ; avec --contour, la partie remplie ne s'en distinguait plus, 1,30:1). Le
+   bouton blanc garde son filet --contour, qui porte le 3:1. */
 .segmente.choix-son { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .reglage-volume { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--t-sous); color: var(--text-2); }
 .reglage-volume > span { font-weight: 700; }
@@ -1482,7 +1498,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .reglage-volume input::-webkit-slider-runnable-track {
   height: 4px; border-radius: 2px;
   --rempli: calc(14px + (100% - 28px) * var(--part));
-  background: linear-gradient(90deg, var(--accent) var(--rempli), var(--contour) var(--rempli));
+  background: linear-gradient(90deg, var(--accent-texte) var(--rempli), var(--line) var(--rempli));
 }
 .reglage-volume input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; border: 0;
@@ -1553,7 +1569,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .legende-reperes { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--t-note); line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
 /* Le détail d'une colonne ou d'une barre touchée, dans la carte du graphique : sur le fond de l'écran (v12), et non sur
    --surface-2, où ses liens (« Voir ce jour », les dates, à l'accent) passaient sous 4,5:1 en clair en v12 (spec §5.3 ;
-   4,73:1 depuis la v12.1, la règle est gardée). */
+   4,73:1 en v12.1, 4,79:1 en v13, la règle est gardée). */
 .detail-colonne { font-size: var(--t-sous); line-height: 1.45; text-wrap: pretty; padding: 8px 10px; border-radius: var(--r-moyen); background: var(--bg); }
 .liste-barres { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .ligne-barre { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 2px 10px; align-items: center; }

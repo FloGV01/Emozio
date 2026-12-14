@@ -19,15 +19,18 @@ import { couleurCase, couleurLisible } from '../../public/js/ui/carte-geometrie.
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 // v12 (3/9) : le fond du clair et l'encre suivent la base (#f2f2f7, #000000 en v12) ; v12.1 : la base 3a (#f8f9fa et l'encre
-// #0a1c22 en clair ; en sombre, #080b0d et #f3f8f9 au lieu du noir et du blanc de How We Feel), lues dans les jetons.
-const FOND_CLAIR = rgb(clair.bg);
+// #0a1c22 en clair ; en sombre, #080b0d et #f3f8f9 au lieu du noir et du blanc de How We Feel), lues dans les jetons. v13
+// (spec 2026-12-14, §2.1 a) : ces écrans gardent les valeurs de la v12.1 (--moment-fond, --moment-texte-2…), quand le reste
+// de l'app passe à la palette A (le fond d'Aujourd'hui, --bg, n'est plus celui de ces écrans).
+const FOND_CLAIR = rgb(clair['moment-fond']);
+const FOND_APP_CLAIR = rgb(clair.bg);
 const FONCE = rgb(clair['moment-plein']);
 // Le texte (ou la flèche) posé sur le plein foncé du clair : le fond du clair.
 const SUR_FONCE = rgb(clair['moment-plein-on']);
 const BLANC = 'rgb(255, 255, 255)';
 // Le texte des bulles et des capsules, noir dans les deux thèmes.
 const NOIR = 'rgb(0, 0, 0)';
-const FOND_SOMBRE = rgb(sombre.bg);
+const FOND_SOMBRE = rgb(sombre['moment-fond']);
 const ENCRE_SOMBRE = rgb(sombre['moment-plein']);
 const BAS_SOMBRE = rgb(sombre['moment-carte-bas']);
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
@@ -50,9 +53,9 @@ test.beforeEach(async ({ page }) => {
   await viderBase(page);
 });
 
-test('en clair, le fond gris clair d\'Aujourd\'hui sur l\'écran 1, la carte, l\'écran 3, un relevé rouvert, la loupe et Mon mot ; le verre blanc, la carte du bas blanche, « Continuer » et « Terminer » foncés', async ({ page }) => {
+test('en clair, le fond gris clair de la v12.1 (celui d\'Aujourd\'hui jusqu\'à la v13) sur l\'écran 1, la carte, l\'écran 3, un relevé rouvert, la loupe et Mon mot ; le verre blanc, la carte du bas blanche, « Continuer » et « Terminer » foncés', async ({ page }) => {
   await aller(page, '#/aujourdhui');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(FOND_CLAIR);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(FOND_APP_CLAIR);
   const vue = await ouvrir(page);
   expect(await fondEcran(page), 'écran 1').toBe(FOND_CLAIR);
   expect(await style(vue.locator('.verre').first(), 'backgroundColor', 'color')).toEqual(['rgba(255, 255, 255, 0.78)', FONCE]);
@@ -76,7 +79,7 @@ test('en clair, le fond gris clair d\'Aujourd\'hui sur l\'écran 1, la carte, l\
   expect(await style(terminer(vue), 'backgroundColor', 'color')).toEqual([FONCE, SUR_FONCE]);
   expect(await style(vue.locator('.titre-faisais'), 'color')).toEqual([FONCE]);
   // Une activité non choisie, sur une carte blanche, comme les choix d'Aujourd'hui.
-  expect(await style(activite(vue, 'Travail'), 'backgroundColor')).toEqual([rgb(clair.surface)]);
+  expect(await style(activite(vue, 'Travail'), 'backgroundColor')).toEqual([rgb(clair['moment-choix'])]);
   for (const sel of ['.titre-faisais', '.titre-pour-ce-moment']) {
     const [c] = await style(vue.locator(sel), 'color');
     expect(contraste(c, FOND_CLAIR), sel).toBeGreaterThanOrEqual(4.5);
@@ -185,7 +188,7 @@ test('en clair, un mot à soi sans couleur se lit en noir, sans capsule ; « Auc
   await appPrete(page);
   const vue = vueMoment(page);
   // En clair, le mot en noir (celui des capsules) ; en sombre, à l'encre de l'écran (--moment-texte).
-  for (const [schema, fond, texteSoi, gris] of [['light', FOND_CLAIR, NOIR, rgb(clair['text-2'])], ['dark', FOND_SOMBRE, ENCRE_SOMBRE, rgb(sombre['moment-gris'])]]) {
+  for (const [schema, fond, texteSoi, gris] of [['light', FOND_CLAIR, NOIR, rgb(clair['moment-texte-2'])], ['dark', FOND_SOMBRE, ENCRE_SOMBRE, rgb(sombre['moment-gris'])]]) {
     await page.emulateMedia({ colorScheme: schema });
     await aller(page, `#/moment/${soi}`);
     const nuageux = vue.getByRole('heading', { name: 'Nuageux', level: 1, exact: true });

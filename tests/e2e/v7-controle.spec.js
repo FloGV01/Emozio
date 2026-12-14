@@ -15,7 +15,8 @@ import { stabiliser, contrastesFaibles, ciblesPetites, motsInterdits, ecouterMou
 //   (WCAG l'exempte) et la page A4 dessinée (canvas, lisible imprimée, B3) n'entrent pas dans la mesure.
 // - Débordement : à 390 px, au texte par défaut et en grand texte (23 px), la page ne défile pas de côté et aucun
 //   élément visible ne sort de l'écran.
-// - Pas de tirets (2b) : aucun filet ni cadre en pointillés sur ces écrans ; tout choix fait a sa coche.
+// - Pas de tirets (2b) : aucun filet ni cadre en pointillés sur ces écrans ; tout choix fait se lit sans la couleur seule
+//   (v13 : sa coche sur les écrans de l'émotion ; ailleurs, sa graisse et son aplat ou son anneau détachés à 3:1).
 // - Réglages et Le soir en listes groupées 2b, carrés d'icônes ; l'Historique et ses puces 2b.
 // v8 (9/9) : le parcours passe aussi par les écrans de la v8 : le détail du Sport dans sa carte (v11 : la Durée sur sa
 // roue, toujours visible), la carte de l'Émotion (une zone, toute la carte, un sens montré), le Programme, le lecteur
@@ -101,7 +102,11 @@ const tirets = (page) => page.evaluate(() => [...document.querySelectorAll('body
   return ['Top', 'Right', 'Bottom', 'Left'].some((c) => ['dashed', 'dotted'].includes(s[`border${c}Style`]) && parseFloat(s[`border${c}Width`]) > 0);
 }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}`));
 
-// Les choix faits visibles sans leur coche (jamais la couleur seule). Une question cochée a sa propre case ; le mot choisi
+// Les choix faits visibles qui ne se lisent qu'à la couleur (jamais la couleur seule). v13 (spec 2026-12-14, §2.1 b) : plus de
+// coche hors des écrans de l'émotion ; un choix fait y a une graisse de 600 au moins et se détache de son fond (le premier
+// ancêtre opaque) à 3:1 au moins, par son aplat (le citron en sombre, 9,76:1 sur la carte) ou par son anneau intérieur de 2 px
+// au moins (--anneau-choix, sapin en clair, où le citron n'a que 1,16:1 sur la carte). Sur les écrans de l'émotion, gelés à la
+// v12.1, la coche reste exigée. Une question cochée a sa propre case ; le mot choisi
 // de la carte des émotions (v9) a sa taille : la double capsule de 156 jusqu'à la v12 ; depuis la v12.1, un disque de 156,
 // le plus gros de la carte, au lieu d'un disque de 96 (visuel §2.4 ; spec v12.1 §2 point 3). Ce contrôle ne voit que les
 // choix faits (aria-pressed="true"), et le parcours ne fait jamais glisser la carte : il voit le mot choisi au repos, la
@@ -151,8 +156,18 @@ const sansCoche = (page) => page.evaluate(() => {
       const [d, r] = [b.closest('.roue-defile').getBoundingClientRect(), b.getBoundingClientRect()];
       if (Math.abs(r.left + r.width / 2 - (d.left + d.width / 2)) <= 1 && b.closest('.roue-choix.notee') && Number(getComputedStyle(b).fontWeight) >= 600) return false;
     }
-    const svg = b.querySelector(':scope > .coche svg');
-    return !svg || svg.getBoundingClientRect().width < 10;
+    if (b.closest('.moment-plein')) {
+      const svg = b.querySelector(':scope > .coche svg');
+      return !svg || svg.getBoundingClientRect().width < 10;
+    }
+    const s = getComputedStyle(b);
+    if (Number(s.fontWeight) < 600) return true;
+    const autour = fond(b.parentElement);
+    const aplat = rgba(s.backgroundColor);
+    if (aplat && aplat[3] >= 0.99 && ratio(aplat, autour) >= 3) return false;
+    const m = /(rgba?\([^)]+\)) 0px 0px 0px ([\d.]+)px inset/.exec(s.boxShadow);
+    const c = m && rgba(m[1]);
+    return !(c && c[3] >= 0.99 && parseFloat(m[2]) >= 2 && ratio(c, autour) >= 3);
   }).map((b) => b.textContent.trim().slice(0, 30));
 });
 
@@ -577,7 +592,7 @@ const pilulesDefaites = (page) => page.evaluate((sel) => {
 // v12.0.1 : les couleurs des familles aussi restent à leur place (ECRANS_FAMILLES). v12.1 : les pilules de la planche, au
 // rayon 999 (PILULES_PLANCHE).
 for (const schema of ['light', 'dark']) {
-  test(`contraste ${schema === 'light' ? 'en clair' : 'en sombre'} : tout texte visible des écrans principaux a au moins 4,5:1 sur son fond ; ni tirets, ni choix fait sans coche ; l'accent à sa place ; les couleurs des familles dans l'Analyse et Réglages › Émotions seulement ; les pilules de la planche au rayon 999`, async ({ page }) => {
+  test(`contraste ${schema === 'light' ? 'en clair' : 'en sombre'} : tout texte visible des écrans principaux a au moins 4,5:1 sur son fond ; ni tirets, ni choix fait lu à la couleur seule ; l'accent à sa place ; les couleurs des familles dans l'Analyse et Réglages › Émotions seulement ; les pilules de la planche au rayon 999`, async ({ page }) => {
     test.setTimeout(240000);
     const t = schema === 'light' ? clair : sombre;
     const accents = [rgb(t.accent), rgb(t['accent-texte'])];
@@ -592,7 +607,7 @@ for (const schema of ['light', 'dark']) {
         ...await contrastesFaibles(page, nom.startsWith('Confirmation') ? '.boite-confirmation' : 'body'),
         ...await epinglesFaibles(page),
         ...(await tirets(page)).map((x) => `tirets : ${x}`),
-        ...(await sansCoche(page)).map((x) => `choix fait sans coche : ${x}`),
+        ...(await sansCoche(page)).map((x) => `choix fait lu à la couleur seule : ${x}`),
         ...(await rondsAccent(page, accents)).map((x) => `rond à l'accent : ${x}`),
         ...(await accentHorsDeSaPlace(page, accents)).map((x) => `accent hors de sa place : ${x}`),
         ...(schema === 'light' ? await liensSurSurface2(page, rgb(t['accent-texte']), rgb(t['surface-2'])) : []),

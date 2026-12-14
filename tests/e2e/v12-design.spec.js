@@ -19,14 +19,20 @@ import { installerParole } from '../aides/lecteur.js';
 // presque blanche, surfaces teintées de bleu pétrole, accent pétrole), le bandeau d'Aujourd'hui, les rubriques à plat, les
 // pilules, le grand titre de 40. Tâche B : plus de ligne sous le titre, le mot choisi de la carte reste un disque. Données
 // inventées. Horloge : jeudi 15 octobre 2026, 21:00 (390 × 844).
+// v13 (spec 2026-12-14, tâche 1) : la palette A (le citron) ; un choix fait n'a plus de coche (hors des écrans de l'émotion),
+// mais l'anneau de 2 px (--anneau-choix) ; le focus en --focus ; l'interrupteur allumé, un bouton --action-on ; les écrans de
+// l'émotion gardent les valeurs de la v12.1 (--moment-*). Le reste de ces attentes tient : il lit les jetons courants.
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const THEMES = [['light', clair], ['dark', sombre]];
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const contourDe = (t) => `${rgb(t.contour)} 0px 0px 0px 1px inset`;
+// v13 : l'anneau d'un choix fait, 2 px à l'intérieur, sapin en clair, transparent en sombre.
+const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? TRANSPARENT : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
 // v12.1 : un gris, ou une teinte de la base pétrole (teinte de 215 à 230°, saturation sous 0,05) : la base et l'encre des
-// graphiques, jamais l'accent (0,08 au moins).
-const dePetrole = (c) => { const o = oklch(c); return o.C < 0.02 || (o.C < 0.05 && o.H >= 215 && o.H <= 230); };
+// graphiques, jamais l'accent (0,08 au moins). v13 : un gris, ou une teinte de la base sapin (teinte de 120 à 180°,
+// saturation sous 0,08, comme jetons.test.js) ; le citron a 0,10 au moins.
+const dePetrole = (c) => { const o = oklch(c); return o.C < 0.02 || (o.C < 0.08 && o.H >= 120 && o.H <= 180); };
 const NOMS_BASE = ['bg', 'surface', 'surface-2', 'barre', 'line', 'contour', 'text', 'text-2', 'desactive', 'piste', 'fenetre', 'rond',
   'donnee', 'donnee-1', 'donnee-2', 'donnee-3'];
 
@@ -59,7 +65,7 @@ const choixDe = (loc) => loc.evaluate(async (g) => {
   });
 });
 
-test('v12 (3/9) · un choix fait garde sa coche, en clair et en sombre : un aplat d\'accent, le texte et la coche en --sur-accent, en 600 ; non fait, le fond --surface (v12.1) avec son contour, en pilule ; rien ne change de taille', async ({ page }) => {
+test('v12 (3/9) · un choix fait, en clair et en sombre : un aplat d\'accent, le texte en --sur-accent, en 600, avec l\'anneau de 2 px et sans coche (v13) ; non fait, le fond --surface (v12.1) avec son contour, en pilule ; rien ne change de taille', async ({ page }) => {
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     await viderBase(page);
@@ -76,9 +82,9 @@ test('v12 (3/9) · un choix fait garde sa coche, en clair et en sombre : un apla
       const apres = await choixDe(groupe(page, nom));
       const fait = apres.find((b) => b.presse === 'true');
       expect(fait.nom, quoi).toContain(choix);
-      expect([fait.fond, fait.texte, fait.graisse, fait.contour], quoi).toEqual([rgb(t.accent), rgb(t['sur-accent']), '600', 'none']);
-      // La coche ✓ : au trait, de la couleur du texte, cachée aux lecteurs d'écran (aria-pressed dit l'état).
-      expect(fait.coche, quoi).toEqual({ taille: 16, trait: 'currentColor', couleur: rgb(t['sur-accent']), cachee: 'true' });
+      expect([fait.fond, fait.texte, fait.graisse, fait.contour], quoi).toEqual([rgb(t.accent), rgb(t['sur-accent']), '600', anneauDe(t)]);
+      // v13 : plus de coche ✓ (la coche de la v12 est partie, aria-pressed dit l'état, l'anneau et la graisse le montrent).
+      expect(fait.coche, quoi).toBe(false);
       expect(contraste(fait.texte, fait.fond), quoi).toBeGreaterThanOrEqual(4.5);
       // Rien ne change de taille ni de place : ni le choix fait, ni ses voisins, et aucun rebond.
       expect(apres.map((b) => b.boite), quoi).toEqual(avant.map((b) => b.boite));
@@ -88,7 +94,7 @@ test('v12 (3/9) · un choix fait garde sa coche, en clair et en sombre : un apla
   }
 });
 
-test('v12 (3/9) · dans un parcours, un chiffre choisi garde sa coche, en 700, sans rebond : sa boîte ne bouge pas', async ({ page }) => {
+test('v12 (3/9) · dans un parcours, un chiffre choisi, en 700, avec l\'anneau et sans coche (v13), sans rebond : sa boîte ne bouge pas', async ({ page }) => {
   const id = await page.evaluate(async () => (await window.__carnet.repo.episodes.creer({ date: '2026-10-14', heure: '18:42', emotion: 'emotion:colere', intensite: 7 })).id);
   await aller(page, `#/episode/${id}`);
   const fiche = page.getByRole('dialog', { name: 'Épisode' });
@@ -106,31 +112,32 @@ test('v12 (3/9) · dans un parcours, un chiffre choisi garde sa coche, en 700, s
   expect(await cinq.boundingBox()).toEqual(avant);
   const s = await cinq.evaluate(async (b) => {
     await Promise.all(b.getAnimations().map((a) => a.finished.catch(() => {})));
-    return [getComputedStyle(b).backgroundColor, getComputedStyle(b).fontWeight, getComputedStyle(b.querySelector('.coche')).display !== 'none'];
+    return [getComputedStyle(b).backgroundColor, getComputedStyle(b).fontWeight, getComputedStyle(b).boxShadow, b.querySelectorAll('.coche, svg').length];
   });
-  expect(s).toEqual([rgb(clair.accent), '700', true]);
+  expect(s).toEqual([rgb(clair.accent), '700', anneauDe(clair), 0]);
 });
 
-test('v12 (3/9) · la roue : une piste au contour, une fenêtre neutre, en pilules (v12.1) ; notée, un aplat d\'accent ; les champs, au fond --surface (v12.1) et au contour, un anneau d\'accent au focus, le micro en accent', async ({ page }) => {
+test('v12 (3/9) · la roue : une piste au contour, une fenêtre neutre, en pilules (v12.1) ; notée, un aplat d\'accent ; les champs, au fond --surface (v12.1) et au contour, un anneau --focus au focus (v13 : sapin en clair, citron en sombre), le micro en accent', async ({ page }) => {
   const roue = groupe(page, 'Durée de la nuit');
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     const piste = await roue.evaluate((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).boxShadow, getComputedStyle(g, '::before').backgroundColor,
       getComputedStyle(g).borderTopLeftRadius, getComputedStyle(g, '::before').borderTopLeftRadius]);
     expect(piste, schema).toEqual([rgb(t.piste), contourDe(t), rgb(t.fenetre), '999px', '999px']);
-    // Le champ des points positifs, au fond --surface et au contour ; au focus, l'anneau d'accent ; le micro en accent.
+    // Le champ des points positifs, au fond --surface et au contour ; au focus, l'anneau --focus (v13 ; l'accent avant, que le
+    // citron rendrait invisible en clair) ; le micro en accent.
     const champ = page.locator('#points-positifs');
     expect(await champ.evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c).boxShadow]), schema).toEqual([rgb(t.surface), contourDe(t)]);
     await champ.focus();
     expect(await champ.evaluate((c) => [getComputedStyle(c).borderTopColor, getComputedStyle(c).boxShadow]), schema)
-      .toEqual([rgb(t.accent), `${rgb(t.accent)} 0px 0px 0px 1px`]);
+      .toEqual([rgb(t.focus), `${rgb(t.focus)} 0px 0px 0px 1px`]);
     const micro = page.locator('.champ-avec-dicter', { has: champ }).getByRole('button', { name: 'Dicter' });
     expect(await micro.evaluate((b) => getComputedStyle(b).color), schema).toBe(rgb(t['accent-texte']));
     await champ.blur();
   }
 });
 
-test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent et un bouton blanc ; éteint, un rail neutre au contour', async ({ page }) => {
+test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent bordé de l\'anneau et un bouton --action-on (v13 : sapin ; blanc avant) ; éteint, un rail neutre au contour', async ({ page }) => {
   await aller(page, '#/reglages/journee');
   const inter = page.getByRole('switch', { name: 'Afficher Mes gratitudes' });
   await expect(inter).toHaveAttribute('aria-checked', 'true');
@@ -141,7 +148,7 @@ test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent e
   });
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
-    expect(await style(), `${schema} : allumé`).toEqual([rgb(t.accent), rgb(t.accent), 'rgb(255, 255, 255)']);
+    expect(await style(), `${schema} : allumé`).toEqual([rgb(t.accent), t['anneau-choix'] === 'transparent' ? TRANSPARENT : rgb(t['anneau-choix']), rgb(t['action-on'])]);
     await inter.click();
     await expect(inter).toHaveAttribute('aria-checked', 'false');
     expect(await style(), `${schema} : éteint`).toEqual([rgb(t['surface-2']), rgb(t.contour), rgb(t.contour)]);
@@ -201,14 +208,15 @@ test('v12 (3/9) · l\'écran 3 de l\'émotion, carte « Pour récupérer, je… 
     });
     const m = await mesure();
     const quoi = `${schema} · respiration en cours`;
-    expect(m.carte, quoi).toBe(rgb(t.surface));
+    // v13 : ces écrans gardent la surface de la v12.1 (--moment-surface, --moment-surface-2).
+    expect(m.carte, quoi).toBe(rgb(t['moment-surface']));
     // Le cercle : un bord opaque, à l'encre des écrans de l'émotion (le plein des ronds, comme en v11), lisible sur la carte.
     expect(m.bord, quoi).toEqual(['2px', 'solid', rgb(t['moment-plein'])]);
     expect(contraste(m.bord[2], m.carte), quoi).toBeGreaterThanOrEqual(3);
     expect(m.bord[2], `${quoi} : jamais l'accent`).not.toBe(rgb(t.accent));
     // « Arrêter » : un bouton neutre, au fond --surface-2 dans la carte (sans contour dans ces écrans), comme en v11.
     expect(m.arreter.fond, quoi).not.toBe(m.carte);
-    expect(m.arreter.fond, quoi).toBe(rgb(t['surface-2']));
+    expect(m.arreter.fond, quoi).toBe(rgb(t['moment-surface-2']));
     // Arrêtée : le cercle reste cerclé.
     await arreter.click();
     await expect(carte.getByRole('button', { name: 'Commencer', exact: true })).toBeVisible();
@@ -253,13 +261,15 @@ test('v12 (4/9) · la page du soir, remplie comme le contrôle, grandit de 120 p
       expect(hauteur - HAUTEUR_SOIR_V11, `${schema} · ${quand} : ${hauteur} px, contre ${HAUTEUR_SOIR_V11} en v11`).toBeLessThanOrEqual(120 + veille);
       if (veille) expect(hauteur - soir[`${schema} fermée`], `${schema} · ${quand} : rien d'autre ne grandit`).toBe(veille);
       soir[`${schema} fermée`] = hauteur;
-      // « Sport en détail » ouvert (il remplit « tout ») : les 7 types d'activité tiennent sur 3 rangées, comme en v11.
+      // « Sport en détail » ouvert (il remplit « tout ») : les 7 types d'activité tenaient sur 3 rangées en v11 et en v12.1.
+      // v13 : sans coche, les pastilles souples ne gardent plus sa place (--demi-coche, 11 px de chaque côté de chaque pastille non choisie) ;
+      // mesuré le 14/12/2026 dans WebKit, à 390 × 844 : 2 rangées, en clair et en sombre. La page n'en est que plus courte.
       await page.getByRole('button', { name: 'Sport en détail', exact: true }).click();
       const types = groupe(page, 'Activité 1 : type');
       await expect(types.getByRole('button')).toHaveCount(7);
       await stabiliser(page);
       const rangees = await types.evaluate((g) => new Set([...g.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
-      expect(rangees, `${schema} : les types d'activité`).toBe(3);
+      expect(rangees, `${schema} : les types d'activité`).toBe(2);
       const ouverte = await page.evaluate(() => document.documentElement.scrollHeight);
       expect(ouverte - HAUTEUR_SOIR_SPORT_V11, `${schema} · ${quand}, Sport en détail : ${ouverte} px, contre ${HAUTEUR_SOIR_SPORT_V11} en v11`).toBeLessThanOrEqual(120 + veille);
       if (veille) expect(ouverte - soir[`${schema} ouverte`], `${schema} · ${quand}, Sport en détail : rien d'autre ne grandit`).toBe(veille);
@@ -359,7 +369,7 @@ test('v12 (4/9) · aucune couleur de rubrique sur Aujourd\'hui : hors des zones 
 // seul à la ligne, à gauche sous le titre) ; chaque action de la bande garde une cible de 44 sur 44 (« Moment difficile »
 // réduit à son icône ne faisait que 40 de large) ; « nuit dernière » ne sort pas de sa carte, et la page ne défile pas de
 // côté jusqu'à 40 px (au-delà, « Télétravail », d'un seul mot, déborde déjà en v11).
-test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et 375, aujourd\'hui et deux jours passés), le grand titre plafonné à 48 px ; l\'en-tête, la bande et « Congé / repos » avec sa coche ne débordent pas de côté ; ‹ et › restent ensemble à droite ; les actions de la bande gardent 44 de large', async ({ page }) => {
+test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et 375, aujourd\'hui et deux jours passés), le grand titre plafonné à 48 px ; l\'en-tête, la bande et « Congé / repos » choisie (sans coche depuis la v13) ne débordent pas de côté ; ‹ et › restent ensemble à droite ; les actions de la bande gardent 44 de large', async ({ page }) => {
   const titre = page.getByRole('heading', { level: 1 });
   for (const [jour, nom] of [[null, 'Aujourd\'hui, Jeudi 15 octobre'], ['2026-10-14', 'Mercredi 14 octobre'], ['2026-09-30', 'Mercredi 30 septembre']]) {
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; document.body.style.fontSize = ''; });
@@ -407,7 +417,7 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
         });
         expect(m.fautes, quoi).toEqual([]);
         expect(m.grand, quoi).toBeCloseTo(Math.min(2.35 * px, 48), 1);
-        expect(m.coche, `${quoi} : la coche de « Congé / repos »`).toBe(true);
+        expect(m.coche, `${quoi} : « Congé / repos » n'a plus de coche (v13)`).toBe(false);
         // Son rayon est celui de la planche, 999, à toute taille (décision de l'utilisateur du 16/11 ; 26 depuis la relecture de
         // la tâche A jusque-là) : passée sur deux lignes, « Congé / repos » est un ovale, dont le bord touche le libellé dès
         // 40 px, et coupe l'« é » et le « s » à 47 et à 53 px, un défaut accepté (docs/decisions.md, v12.1.0). Le texte ne sort
@@ -913,9 +923,10 @@ test('v12 (5/9) · une seule action en aplat par vue : « Reprendre » dans Bien
     await expect(entrees.getByRole('link')).toHaveCount(5);
     await expect(page.locator('.bien-etre .ligne-element')).toHaveCount(2);
     expect(await aplats(page, rgb(t.accent)), schema).toEqual(['Commencer Expiration longue']);
+    // v13 : sans aplat, sans l'anneau du rond plein (box-shadow: none).
     const petits = await page.locator('.bien-etre .bouton-lecture.petit').evaluateAll((l) => l.map((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color,
-      Math.round(b.getBoundingClientRect().width)]));
-    expect(petits, schema).toEqual([[TRANSPARENT, rgb(t['accent-texte']), 48], [TRANSPARENT, rgb(t['accent-texte']), 48]]);
+      Math.round(b.getBoundingClientRect().width), getComputedStyle(b).boxShadow]));
+    expect(petits, schema).toEqual([[TRANSPARENT, rgb(t['accent-texte']), 48, 'none'], [TRANSPARENT, rgb(t['accent-texte']), 48, 'none']]);
     for (const r of await rangees(entrees)) {
       expect([r.fond, r.icone, r.chevron], `${schema} · ${r.texte}`).toEqual([TRANSPARENT, rgb(t['accent-texte']), rgb(t.contour)]);
     }
@@ -940,7 +951,7 @@ test('v12 (5/9) · une seule action en aplat par vue : « Reprendre » dans Bien
 
 // Spec §5.3 : le curseur de volume, comme sur iOS, sa partie remplie à l'accent jusqu'au bouton, blanc. WebKit ne donne pas le
 // style calculé des pseudo-éléments du curseur : on lit la part remplie (--part, posée par sons.js) et la feuille de style.
-test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie de la piste suit la valeur, à l\'accent ; le bouton est blanc', async ({ page }) => {
+test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie de la piste suit la valeur, au texte d\'action (v13 : le citron n\'est jamais un trait en clair), le reste au filet ; le bouton est blanc', async ({ page }) => {
   await aller(page, '#/sons');
   const volume = page.getByRole('slider', { name: 'Volume' });
   await expect(volume).toHaveValue('0.5');
@@ -956,8 +967,12 @@ test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie d
     return { piste: de('slider-runnable-track').style.getPropertyValue('background-image') || de('slider-runnable-track').style.background,
       bouton: de('slider-thumb').style.backgroundColor };
   });
-  expect(regles.piste).toContain('var(--accent) var(--rempli)');
-  expect(regles.piste).toContain('var(--contour) var(--rempli)');
+  // v13 (spec §3.2) : --accent-texte (vert en clair, citron en sombre) et --line, à 4,30:1 l'un de l'autre en clair (avec
+  // --contour, 1,30:1 seulement). L'accent en trait (1,26:1 sur le fond clair) disparaîtrait.
+  expect(regles.piste).toContain('var(--accent-texte) var(--rempli)');
+  expect(regles.piste).toContain('var(--line) var(--rempli)');
+  expect(contraste(clair['accent-texte'], clair.line)).toBeGreaterThanOrEqual(3);
+  expect(contraste(sombre['accent-texte'], sombre.line)).toBeGreaterThanOrEqual(3);
   expect(regles.bouton).toBe('rgb(255, 255, 255)');
 });
 

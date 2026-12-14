@@ -16,8 +16,8 @@ import { ChampTexte } from './texte.js';
 import { FAMILLES } from '../../domain/roue.js';
 import { ErreurMot, LIBELLE_MAX } from '../../domain/mots-perso.js';
 
-// « Aucune » : le toucher qui écrit la famille null, celle de Fatigué et d'Épuisé. Il n'est jamais coché : null ne
-// coche rien (rien par défaut).
+// « Aucune » : le toucher qui écrit la famille null, celle de Fatigué et d'Épuisé. Il n'est jamais choisi : null ne
+// choisit rien (rien par défaut).
 const AUCUNE = 'aucune';
 const OPTIONS_FAMILLES = [...FAMILLES.map((f) => ({ valeur: f.cle, libelle: f.libelle })), { valeur: AUCUNE, libelle: 'Aucune' }];
 const ECHEC = 'Le changement n\'a pas pu être enregistré.';
@@ -27,8 +27,9 @@ const REFUS_DU_NOM = new Set(['LIBELLE_VIDE', 'LIBELLE_EXISTANT']);
 
 // mot : { libelle, zone, famille, definition } ; idBase : le début des id de ses champs, et de la clé du brouillon de sa
 // définition (propre à chaque mot). surNom(texte), surZone(zone, nom) (le nom tapé, pour la création), surFamille(cle|null)
-// et surDefinition(texte|null) écrivent ; une promesse rejetée montre son message.
-export function FormulaireMot({ idBase, mot, cree = true, enGarde = false, surNom, surZone, surFamille, surDefinition }) {
+// et surDefinition(texte|null) écrivent ; une promesse rejetée montre son message. `coche` : la famille choisie garde sa
+// coche (v13 : sur les écrans de l'émotion seulement ; Réglages › Émotions n'en a plus).
+export function FormulaireMot({ idBase, mot, cree = true, enGarde = false, surNom, surZone, surFamille, surDefinition, coche = false }) {
   const nom = useRef(null);
   // Deux messages, montrés ensemble sous le nom : celui du nom, qui ne part qu'avec un nom écrit ou remis tel qu'il est
   // enregistré (à la création, par le choix de la couleur, qui l'écrit), et celui d'une couleur ou d'une famille, qui
@@ -75,7 +76,7 @@ export function FormulaireMot({ idBase, mot, cree = true, enGarde = false, surNo
     </div>
     ${cree && html`<div class="rubrique-mot">
       <p class="etiquette">Famille</p>
-      <${Pastilles} etiquette="Famille" classe="souples" options=${OPTIONS_FAMILLES} valeur=${mot.famille || null}
+      <${Pastilles} etiquette="Famille" classe="souples" coche=${coche} options=${OPTIONS_FAMILLES} valeur=${mot.famille || null}
         surChoix=${(v) => { const cle = v && v !== AUCUNE ? v : null; if (cle !== (mot.famille || null)) essayer(() => surFamille(cle)); }} />
     </div>
     <div class="rubrique-mot">

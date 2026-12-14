@@ -19,7 +19,8 @@ import { energieDe } from '../../public/js/domain/carte-roue.js';
 // #080b0d et #f8f9fa en v12.1).
 const J = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgbJ = (hex) => `rgb(${canaux(hex).join(', ')})`;
-const FONDS_MOMENT = { dark: rgbJ(J.sombre.bg), light: rgbJ(J.clair.bg) };
+// v13 : les écrans de l'émotion gardent le fond de la v12.1 (--moment-fond), quand --bg passe à la palette A.
+const FONDS_MOMENT = { dark: rgbJ(J.sombre['moment-fond']), light: rgbJ(J.clair['moment-fond']) };
 const releves = (page) => () => page.evaluate(() => window.__carnet.repo.humeurs.tous());
 const lirePerso = (page) => () => page.evaluate(() => window.__carnet.repo.meta.lire('motsPerso'));
 const ecrirePerso = (page, perso) => page.evaluate((p) => window.__carnet.repo.meta.ecrire('motsPerso', p), perso);

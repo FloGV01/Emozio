@@ -45,13 +45,13 @@ test('chaque PNG : coin noir, maskable compris (plus de cadre bleu), et un point
   }
 });
 
-test('index.html : theme-color #f8f9fa en clair et #080b0d en sombre (v12.1 : le fond de chaque thème ; #f2f2f7 et #000000 en v12), l\'apple-touch-icon v11 ; manifest : couleurs du clair et icônes v11', async ({ page }) => {
+test('index.html : theme-color #fdfefc en clair et #0a2c22 en sombre (v13 : le fond de chaque thème de la palette A ; #f8f9fa et #080b0d en v12.1, #f2f2f7 et #000000 en v12), l\'apple-touch-icon v11 ; manifest : couleurs du clair et icônes v11', async ({ page }) => {
   const metas = await page.locator('meta[name="theme-color"]').evaluateAll((els) => els.map((e) => [e.getAttribute('media'), e.getAttribute('content')]));
-  expect(metas).toEqual([['(prefers-color-scheme: light)', '#f8f9fa'], ['(prefers-color-scheme: dark)', '#080b0d']]);
+  expect(metas).toEqual([['(prefers-color-scheme: light)', '#fdfefc'], ['(prefers-color-scheme: dark)', '#0a2c22']]);
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', 'icons/v11-apple-touch-icon.png');
   const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
-  expect(manifest.background_color).toBe('#f8f9fa');
-  expect(manifest.theme_color).toBe('#f8f9fa');
+  expect(manifest.background_color).toBe('#fdfefc');
+  expect(manifest.theme_color).toBe('#fdfefc');
   expect(manifest.icons.map((i) => [i.src, i.sizes, i.purpose])).toEqual([
     ['icons/v11-icone-192.png', '192x192', 'any'],
     ['icons/v11-icone-512.png', '512x512', 'any'],

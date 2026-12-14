@@ -237,12 +237,12 @@ test('en-tête en grand texte : l\'Après coup à 8 étapes tient sur une ligne 
     [25, { hauteur: 48, repere: 'à côté' }], [26, { repere: 'dessous' }], [28, { repere: 'dessous' }], [33, { repere: 'dessous' }]], true);
 });
 
-// Style d'un choix fait (après son fondu) : fond, texte, graisse, coche.
+// Style d'un choix fait (après son fondu) : fond, texte, graisse, anneau, coche (v13 : plus de coche, l'anneau de 2 px).
 const styleChoix = (loc) => loc.evaluate(async (e) => {
   await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
   const s = getComputedStyle(e);
   const coche = e.querySelector(':scope > .coche');
-  return [s.backgroundColor, s.color, s.fontWeight, Boolean(coche) && getComputedStyle(coche).display !== 'none'];
+  return [s.backgroundColor, s.color, s.fontWeight, s.boxShadow, Boolean(coche) && getComputedStyle(coche).display !== 'none'];
 });
 
 test('v12 : les parcours n\'ont plus de couleur : leurs choix faits en accent, les termes du rappel en --text 600 ; AA en clair et en sombre', async ({ page }) => {
@@ -250,7 +250,8 @@ test('v12 : les parcours n\'ont plus de couleur : leurs choix faits en accent, l
   const idSymptome = await page.evaluate(async () => (await window.__carnet.repo.symptomes.creer({ date: '2026-10-14', symptome: 'symptome:ruminations', intensite: 4 })).id);
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
-    const choisi = (graisse = '600') => [rgb(t.accent), rgb(t['sur-accent']), graisse, true];
+    const anneau = `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+    const choisi = (graisse = '600') => [rgb(t.accent), rgb(t['sur-accent']), graisse, anneau, false];
     await page.emulateMedia({ colorScheme: schema });
     await page.reload();
     await appPrete(page);

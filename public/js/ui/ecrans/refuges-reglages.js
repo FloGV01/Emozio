@@ -27,7 +27,7 @@ import { html, useEffect, useRef, useState } from '../lib.js';
 import { Entete } from '../composants/entete.js';
 import { ChampTexte } from '../composants/texte.js';
 import { lireRefuges, ECHECS_SPOTIFY, expiree } from '../composants/refuges.js';
-import { coche, libelleChoix } from '../composants/coche.js';
+import { libelleChoix } from '../composants/coche.js';
 import { afficherToast, fermerToast } from '../composants/toast.js';
 import { repo } from '../../donnees.js';
 import { useIndicateur, ecrireAvecEssais } from '../hooks.js';
@@ -332,7 +332,7 @@ function ChampCode({ code, enCours, surFinir }) {
 }
 
 // Les playlists lues dans son compte, nommées sous « Spotify » : un toucher choisit l'une d'elles, une seule (spec v12 §6.4).
-// Celle qui est suivie a sa coche. Quand trois lignes sont notées sans playlist Spotify à remplacer, aucune ne se choisit
+// Celle qui est suivie est choisie (aplat, 600, anneau ; v13 : plus de coche). Quand trois lignes sont notées sans playlist Spotify à remplacer, aucune ne se choisit
 // (aria-disabled). Les noms sont du texte, jamais du HTML.
 function ListeSpotify({ liste, suivie, bloquee, surToucher }) {
   if (!liste.length) return html`<p class="note-import">Aucune playlist dans ce compte.</p>`;
@@ -343,7 +343,7 @@ function ListeSpotify({ liste, suivie, bloquee, surToucher }) {
       ${liste.map((p, i) => {
         const choisie = Boolean(idSuivie) && idPlaylistSpotify(p.lien) === idSuivie;
         return html`<button type="button" class="pastille" key=${p.lien} aria-pressed=${choisie ? 'true' : 'false'} aria-disabled=${bloquee ? 'true' : null}
-          onClick=${() => { if (!bloquee) surToucher(p); }}>${coche()}<span class="texte-pastille">${libelleChoix(nomPlaylist(p, i))}</span></button>`;
+          onClick=${() => { if (!bloquee) surToucher(p); }}><span class="texte-pastille">${libelleChoix(nomPlaylist(p, i))}</span></button>`;
       })}
     </div>
   </div>`;

@@ -6,7 +6,9 @@ import { canaux, contraste, jetons, FAMILLES_ROUE } from '../aides/couleurs.js';
 // v7 (1/9) · Fondations 2b : la sélection commune (fond -fill, texte -on, 600, coche, AA) sur tous les choix, en
 // clair et en sombre, avec la couleur de la famille d'émotions, et la couleur action sans teinte ; la barre d'onglets
 // neutre. v12 (3/9) : les rubriques et les parcours n'ont plus de couleur, un choix fait est un aplat d'accent (l'action),
-// et un choix non fait est transparent, avec son contour (v12.1 : le fond --surface, avec son contour). Données inventées. Horloge : jeudi 15 octobre 2026, 21:00
+// et un choix non fait est transparent, avec son contour (v12.1 : le fond --surface, avec son contour). v13 (spec 2026-12-14,
+// §2.1 b) : un choix fait n'a plus de coche, mais l'anneau de 2 px (--anneau-choix), avec l'accent comme avec la couleur d'une
+// famille ; seuls les écrans de l'émotion gardent la coche. Données inventées. Horloge : jeudi 15 octobre 2026, 21:00
 // (390 × 844).
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
@@ -19,9 +21,12 @@ const TEINTES = {
   'teinte-sommeil': null, 'teinte-humeur': null,
   ...Object.fromEntries(FAMILLES_ROUE.map((f) => [`emo-${f}`, `emo-${f}`])),
 };
-const attendu = (t, couleur) => (couleur
-  ? { fond: rgb(t[`c-${couleur}-fill`]), texte: rgb(t[`c-${couleur}-on`]) }
-  : { fond: rgb(t.action), texte: rgb(t['action-on']) });
+// v13 : l'anneau de 2 px d'un choix fait, sapin en clair, transparent en sombre.
+const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+const attendu = (t, couleur) => ({
+  ...(couleur ? { fond: rgb(t[`c-${couleur}-fill`]), texte: rgb(t[`c-${couleur}-on`]) } : { fond: rgb(t.action), texte: rgb(t['action-on']) }),
+  anneau: anneauDe(t),
+});
 const contourDe = (t) => `${rgb(t.contour)} 0px 0px 0px 1px inset`;
 
 test.beforeEach(async ({ page }) => {
@@ -45,12 +50,15 @@ const styleDe = (loc) => loc.evaluate(async (e) => {
     petit: petit ? getComputedStyle(petit).color : null,
   };
 });
-function verifierChoisi(s, { fond, texte }, quoi, graisse = '600') {
+// Choisi : le fond, le texte, la graisse et l'anneau attendus ; la coche (au trait de 3) seulement sur les écrans de l'émotion
+// (`coche`, v13).
+function verifierChoisi(s, { fond, texte, anneau, coche = false }, quoi, graisse = '600') {
   expect(s.fond, `${quoi} : fond`).toBe(fond);
   expect(s.texte, `${quoi} : texte`).toBe(texte);
   expect(s.graisse, `${quoi} : graisse`).toBe(graisse);
-  expect(s.coche, `${quoi} : coche`).toBe(true);
-  expect(s.trait, `${quoi} : coche au trait de 3`).toBe('3');
+  expect(s.contour, `${quoi} : anneau`).toBe(anneau);
+  expect(s.coche, `${quoi} : ${coche ? 'coche' : 'sans coche (v13)'}`).toBe(coche);
+  if (coche) expect(s.trait, `${quoi} : coche au trait de 3`).toBe('3');
   expect(contraste(s.fond, s.texte), `${quoi} : AA`).toBeGreaterThanOrEqual(4.5);
   if (s.petit) expect(contraste(s.petit, s.fond), `${quoi} : précision`).toBeGreaterThanOrEqual(4.5);
 }
@@ -66,36 +74,34 @@ function verifierNonChoisi(s, quoi, { t, plein = null }) {
   expect(contraste(fond, s.texte), `${quoi} : AA`).toBeGreaterThanOrEqual(4.5);
 }
 
-// Un choix fait, construit dans la page pour chaque teinte (et sans teinte), avec une précision ; sa coche est celle
-// de l'app (coche.js), prise sur un vrai bouton de l'écran : son trait est lu, pas supposé.
+// Un choix fait, construit dans la page pour chaque teinte (et sans teinte), avec une précision. v13 : sans coche (coche.js ne
+// la pose plus hors des écrans de l'émotion), son anneau est lu, avec la couleur d'une famille comme avec l'accent.
 const choixParTeinte = async (page) => {
-  await expect(page.locator('[role="group"] button > .coche').first()).toBeAttached();
+  await expect(page.locator('[role="group"] button[aria-pressed]').first()).toBeAttached();
+  expect(await page.locator('[role="group"] button > .coche').count()).toBe(0);
   return page.evaluate((classes) => classes.map((classe) => {
     const g = document.createElement('div');
     g.className = classe ? `pastilles ${classe}` : 'pastilles';
     const b = document.createElement('button');
     b.className = 'pastille';
     b.setAttribute('aria-pressed', 'true');
-    const coche = document.querySelector('[role="group"] button > .coche').cloneNode(true);
-    const svg = coche.querySelector('svg');
     const texte = document.createElement('span');
     texte.className = 'texte-pastille';
     const petit = document.createElement('small');
     petit.textContent = 'précision';
     texte.append('Choix', petit);
-    b.append(coche, texte);
+    b.append(texte);
     g.append(b);
     document.querySelector('.ecran').append(g);
     const [s, sp] = [getComputedStyle(b), getComputedStyle(petit)];
-    const r = { classe, fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, petit: sp.color,
-      coche: getComputedStyle(coche).display !== 'none' && Math.round(svg.getBoundingClientRect().width) >= 15 && Math.round(svg.getBoundingClientRect().width) <= 16,
-      trait: svg.getAttribute('stroke-width') };
+    const r = { classe, fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, petit: sp.color, contour: s.boxShadow,
+      coche: b.querySelector('.coche') !== null, trait: null };
     g.remove();
     return r;
   }), [...Object.keys(TEINTES), null]);
 };
 
-test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill, -on), 600 (700 pour un chiffre), coche, AA ; non choisi : le fond --surface (v12.1), contour, sans coche, en 400', async ({ page }) => {
+test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill, -on), 600 (700 pour un chiffre), l\'anneau de 2 px sans coche (v13), AA ; non choisi : le fond --surface (v12.1), contour, sans coche, en 400', async ({ page }) => {
   const id = await creerEpisode(page, COLERE);
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
@@ -127,7 +133,7 @@ test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill
     await expect(bureau).toHaveAttribute('aria-pressed', 'false');
     verifierNonChoisi(await styleDe(bureau), `${schema} Bureau effacé`, { t });
 
-    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec la coche.
+    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec l'anneau (v13 ; la coche avant).
     await aller(page, '#/analyse');
     const periode = groupe(page, 'Période');
     await periode.getByRole('button', { name: 'Période : 7 j' }).click();
@@ -302,25 +308,26 @@ test('un toucher ne déplace pas les voisins : Sommeil, Traitement pris, « C\'�
   }
 });
 
-test('boutons à coche faits à la main, en clair et en sombre : « C\'était vers… » (à l\'encre), Rappels et filtres de l\'Historique (coche, 600, AA)', async ({ page }) => {
+test('boutons de choix faits à la main, en clair et en sombre : « C\'était vers… » (à l\'encre, avec sa coche : écrans de l\'émotion gelés), Rappels et filtres de l\'Historique (anneau, 600, AA ; sans coche depuis la v13)', async ({ page }) => {
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
     await page.emulateMedia({ colorScheme: schema });
     // « C'était vers… » ; « Maintenant » est choisi tant qu'aucune heure ne l'est. v9 : sur l'écran noir de l'émotion, dans
     // les deux thèmes, un choix non fait avait le --surface du thème sombre ; v11 (8/11) : l'écran suit le thème, et un
     // choix non fait a le --surface du thème (blanc en clair, le même qu'avant en sombre), sans contour. v12 : un choix fait
-    // y est à l'encre, le plein des ronds (--moment-plein), jamais en accent ni en couleur Humeur.
+    // y est à l'encre, le plein des ronds (--moment-plein), jamais en accent ni en couleur Humeur. v13 : ces écrans sont gelés
+    // aux valeurs de la v12.1 (--moment-surface) ; leur choix fait garde sa coche, sans anneau visible.
     await aller(page, '#/moment');
     const vue = page.getByRole('dialog', { name: 'Émotion du moment' });
     const bouton = vue.locator('.ligne-date > .btn-lien');
     if (await bouton.getAttribute('aria-expanded') !== 'true') await bouton.click();
     const vers = vue.getByRole('group', { name: 'C\'était vers…' });
-    const encre = { fond: rgb(t['moment-plein']), texte: rgb(t['moment-plein-on']) };
+    const encre = { fond: rgb(t['moment-plein']), texte: rgb(t['moment-plein-on']), anneau: 'rgba(0, 0, 0, 0) 0px 0px 0px 2px inset', coche: true };
     verifierChoisi(await styleDe(vers.getByRole('button', { name: 'Maintenant', exact: true })), encre, `${schema} vers Maintenant`);
     await vers.getByRole('button', { name: '12 h', exact: true }).click();
     verifierChoisi(await styleDe(vers.getByRole('button', { name: '12 h', exact: true })), encre, `${schema} vers 12 h`);
     const maintenant = await styleDe(vers.getByRole('button', { name: 'Maintenant', exact: true }));
-    verifierNonChoisi(maintenant, `${schema} vers Maintenant non choisi`, { t, plein: rgb(t.surface) });
+    verifierNonChoisi(maintenant, `${schema} vers Maintenant non choisi`, { t, plein: rgb(t['moment-surface']) });
     expect(maintenant.contour, `${schema} vers Maintenant non choisi : sans contour`).toMatch(/^rgba\(0, 0, 0, 0\) /);
     await vue.getByRole('button', { name: 'Fermer', exact: true }).click();
 
