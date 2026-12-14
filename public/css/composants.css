@@ -5,7 +5,7 @@
 .ecran {
   flex: 1;
   padding: calc(4px + var(--zone-haut)) calc(var(--marge) + var(--zone-droite))
-           calc(100px + var(--zone-bas)) calc(var(--marge) + var(--zone-gauche));
+           var(--reserve-onglets) calc(var(--marge) + var(--zone-gauche));
   display: flex; flex-direction: column;
 }
 .discret { color: var(--text-2); font-size: var(--t-note); }
@@ -14,6 +14,55 @@
   font-size: var(--t-section); letter-spacing: var(--ls-section); text-transform: uppercase; color: var(--text-2);
   font-weight: 700; margin-bottom: 10px;
 }
+
+/* ---------- Barre du haut (v13, spec §3.4, grand-titre.js) ---------- */
+/* Collée en haut de l'écran (sous le bandeau « Nouvelle version prête » quand il est là : --h-bandeau, bandeau-maj.js), bord à
+   bord, zone sûre comprise, 44 sous elle. Ses marges annulent celles de main (--haut-parent : la marge du haut de main ;
+   --ecart-parent : son écart, lus par grand-titre.js) : sur un écran poussé, le titre reste où il était (2 sous la rangée
+   « ‹ Retour »), et la barre grandit avec « Retour » en grand texte ; sur un onglet (.flottante), elle ne prend aucune place
+   et passe sur le haut de l'écran. Le verre vient avec le titre rangé (--p-titre, de 0 à 1, entre 30 et 48 px de
+   défilement) : avant, un écran poussé a le fond de la page (ce qui défile passe dessous sans se mêler à « Retour »), un
+   onglet rien (son grand titre est dessous). Aucune transition : la barre suit le défilement image par image. */
+.barre-haut {
+  --haut-parent: calc(4px + var(--zone-haut)); --ecart-parent: 0px;
+  position: sticky; top: var(--h-bandeau); z-index: 8;
+  display: flex; align-items: center; min-height: calc(var(--zone-haut) + var(--h-barre-haut));
+  margin: calc(-1 * var(--haut-parent)) calc(-1 * (var(--marge) + var(--zone-droite)))
+          calc(var(--haut-parent) - var(--zone-haut) + 2px - var(--ecart-parent)) calc(-1 * (var(--marge) + var(--zone-gauche)));
+  padding: var(--zone-haut) calc(var(--marge) + var(--zone-droite)) 0 calc(var(--marge) + var(--zone-gauche));
+  background: color-mix(in srgb, var(--verre) calc(var(--p-titre) * 100%), var(--bg));
+  -webkit-backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
+  backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
+}
+.barre-haut.flottante {
+  margin-bottom: calc(var(--haut-parent) - var(--zone-haut) - var(--h-barre-haut) - var(--ecart-parent));
+  background: color-mix(in srgb, var(--verre) calc(var(--p-titre) * 100%), transparent);
+  pointer-events: none;
+}
+/* Rangée, la barre prend les touchers (rien ne se touche à travers le verre) ; avant, ils passent au grand titre. */
+.app[data-titre-replie] .barre-haut.flottante { pointer-events: auto; }
+.barre-haut > .barre-retour { flex: 1; min-width: 0; position: relative; z-index: 1; }
+/* Le titre compact, caché aux lecteurs d'écran (le h1 garde le nom), centré sur les 44 du bas de la barre, coupé d'une
+   ellipse plutôt que de passer sous « Retour » ou le côté droit. Sa boîte s'arrête à --retrait-titre des deux bords (centré) :
+   la place de « ‹ Retour » et du côté droit (« Modifier », « Enregistré »), qui grandissent avec le texte. Mesuré dans WebKit
+   (relecture de la tâche 2), du bord de l'écran, --t-corps de 16 à 50 px (texte de 17 à 53) : « Retour » finit à 47 + 2,7
+   --t-corps, « Modifier » commence à 30 + 3,4 --t-corps de l'autre bord, « Enregistré » à 9 + 4 --t-corps ; 36 + 3,5
+   --t-corps (92 au moins) les couvre tous. Sur un onglet (.flottante), rien d'autre dans la barre : la marge seule. Sa
+   taille s'arrête à 20 px, comme le titre d'une barre d'iOS (le h1, lui, suit le texte) ; plus étroit que trois lettres
+   (le très grand texte), il se tait plutôt que de montrer une ellipse seule. */
+.titre-compact {
+  --retrait-titre: calc(max(var(--zone-gauche), var(--zone-droite)) + max(92px, calc(36px + 3.5 * var(--t-corps))));
+  container: titre-compact / inline-size;
+  position: absolute; left: var(--retrait-titre); right: var(--retrait-titre); bottom: 0; height: var(--h-barre-haut);
+  font-size: min(var(--t-corps), 20px); line-height: var(--h-barre-haut); font-weight: 600; text-align: center; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--p-titre); pointer-events: none;
+}
+.barre-haut.flottante .titre-compact { --retrait-titre: calc(var(--marge) + max(var(--zone-gauche), var(--zone-droite))); }
+@container titre-compact (max-width: 3em) { .titre-compact > span { display: none; } }
+/* Un champ qui reçoit le focus (clavier, VoiceOver) ou qu'on fait venir à l'écran s'arrête sous la barre, jamais dessous. */
+html { scroll-padding-top: calc(var(--zone-haut) + var(--h-barre-haut)); }
+/* Le grand titre s'efface entre 14 et 44 px de défilement (--p-grand-titre) : jamais deux titres pleins. */
+.entete-onglet > .titre-onglet, .entete-pousse > .titre-ecran, .titre-jour h1 { opacity: calc(1 - var(--p-grand-titre)); }
 
 /* En-têtes */
 .entete-onglet { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--esp-2); margin-bottom: 14px; }
@@ -109,20 +158,41 @@
 /* Il fait 31 de haut : sa zone de toucher est portée à 47 (cible de 44 pt), dans ses rangées de 52 (.ligne-interrupteur, .ligne-champ-reglage). */
 .interrupteur::after { content: ""; position: absolute; inset: -8px -4px; }
 
-/* ---------- Barre d'onglets (v12, spec §5.4) ---------- */
-/* Façon iOS : fond --barre et filet de 0,5 en haut (une ombre intérieure, sans hauteur) ; icônes de 25 au trait, libellés
-   de 10 en 500, en --text-2. L'onglet actif est en --accent-texte, avec son icône pleine (barre-onglets.js) et son libellé en
-   600, sans pilule. Hauteur : 5 + 45 = --hauteur-onglets. Sur Aujourd'hui, la bande du bas, de la même matière, porte le
-   filet au-dessus d'elle (ecrans.css). */
-.onglets {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
-  background: var(--barre); box-shadow: inset 0 .5px 0 var(--line);
-  padding: 5px calc(2px + var(--zone-droite)) var(--zone-bas) calc(2px + var(--zone-gauche));
+/* ---------- Bas d'écran flottant et capsule des onglets (v13, spec §3.4 ; v12, spec §5.4) ---------- */
+/* Tout flotte, le contenu passe dessous, sans filet. .bas-flottant (app.js) est fixé en bas, 12 du bord, --bas-capsules du
+   bas ; son ::before est un dégradé qui part du fond de la page (100 %, puis 88 % à mi-hauteur) et s'efface --fondu-bas
+   au-dessus de la capsule la plus haute : il tient le texte des capsules lisible (4,5:1 au moins) sur ce qui défile dessous.
+   Le dégradé et les trous entre capsules prennent les touchers (spec §2.1 f : un toucher enregistre, un geste perdu sous une
+   capsule est pire qu'un trou). Sur Aujourd'hui, la rangée d'actions (ecrans.css) se pose 10 au-dessus des onglets : le
+   bas flottant monte d'autant pour la couvrir. */
+.bas-flottant {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  padding: 0 calc(12px + var(--zone-droite)) var(--bas-capsules) calc(12px + var(--zone-gauche));
 }
-html:has(.actions-flottantes) .onglets { box-shadow: none; }
+html:has(.capsule-actions) .bas-flottant { padding-top: calc(var(--h-capsule-actions) + var(--ecart-capsules)); }
+.bas-flottant::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--fondu-bas)) 0 0; z-index: -1;
+  background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 55%, transparent 100%);
+}
+/* La capsule des onglets : 64 de haut, rayon 32, en verre (fin), un liseré et une ombre portée. Icônes de 25 au trait,
+   libellés de 10 en 500, en --text-2. L'onglet actif est en --accent-texte, avec son icône pleine (barre-onglets.js) et son
+   libellé en 600, sans pilule. */
+.onglets {
+  position: relative; display: flex; height: var(--h-capsule-onglets); padding: 4px; border-radius: 32px;
+  background: var(--verre); -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px var(--verre-bord), inset 0 1px 0 var(--verre-bord), var(--ombre);
+}
 .onglet {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  min-height: 45px; color: var(--text-2); text-decoration: none;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 28px; color: var(--text-2); text-decoration: none;
+}
+/* « Réduire la transparence » : le verre devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » : un
+   contour net de 1,5 en --text-2 autour des capsules de verre (la maquette, §14 du skill apple-design). */
+@media (prefers-reduced-transparency: reduce) {
+  .barre-haut, .onglets, .actions-flottantes :is(.action-bande, .fab) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .onglets, .actions-flottantes :is(.action-bande:not(.moment), .fab) { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
 }
 .onglet-icone { display: flex; align-items: center; justify-content: center; }
 .onglet svg { width: 25px; height: 25px; }
@@ -151,10 +221,12 @@ html:has(.actions-flottantes) .onglets { box-shadow: none; }
 
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: var(--marge); right: var(--marge); bottom: calc(122px + var(--zone-bas)); z-index: 45;
+  position: fixed; left: var(--marge); right: var(--marge); bottom: calc(var(--reserve-onglets) + 8px); z-index: 45;
   display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 4px 0 16px;
   background: var(--text); color: var(--bg); border-radius: var(--r-bouton); font-size: var(--t-sous);
 }
+/* v13 : 8 au-dessus de la réserve de la page, donc du dégradé du bas (sur Aujourd'hui, celle de la rangée d'actions). */
+html:has(.capsule-actions) .toast:not(.en-haut) { bottom: calc(var(--reserve-actions) + 8px); }
 /* Dans un parcours, en haut, juste sous l'en-tête : les réponses sont en bas, près du pouce (2b). En grand texte,
    l'en-tête grandit (le repère d'étape passe sous le nom) : le toast se cale sur son bas réel, par ancrage CSS (iOS 26),
    et à défaut sous ses 48 px. */
@@ -372,7 +444,7 @@ button.effacer svg { width: 18px; height: 18px; }
 
 /* Replis */
 /* Un filet plein au-dessus (2b : pas de tirets). */
-.repli { border-top: 1px solid var(--line); scroll-margin-top: calc(8px + var(--zone-haut)); }
+.repli { border-top: 1px solid var(--line); scroll-margin-top: calc(8px + var(--h-barre-haut) + var(--zone-haut)); }
 .repli-tete { width: 100%; display: flex; align-items: center; gap: var(--esp-2); min-height: var(--cible-grille); border: 0; background: none; padding: 0; text-align: left; color: var(--text); }
 .repli-fleche { display: inline-flex; color: var(--text-2); transition: transform var(--duree); }
 .repli-fleche svg { width: 16px; height: 16px; stroke-width: 2; }

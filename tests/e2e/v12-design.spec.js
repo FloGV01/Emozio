@@ -237,6 +237,10 @@ const HAUTEUR_SOIR_SPORT_V11 = 1915;
 // v11, au-delà des +120 de la spec v12 §5.4. Les valeurs 3a du bandeau étant définitives, ce dépassement attend l'utilisateur
 // (docs/decisions.md, v12.1.0, « En attente de l'utilisateur ») : le passage de 21:00 garde ses +120 ; celui de 01:30 ne
 // tolère que la hauteur de cette ligne en plus, et rien d'autre.
+// v13 (tâche 2 : plus de bandeau, capsules flottantes, la page garde --reserve-actions en bas), mesuré le 14/12/2026 dans
+// WebKit de la même façon, en clair comme en sombre : 1731 px fermée (+120 sur la v11 : la limite, tout juste ; 1729 en
+// v12.1), 1985 avec « Sport en détail » ouvert (+70 ; 2 rangées de types depuis la tâche 1) ; à 01:30, 1753 et 2007 (+22,
+// la ligne « Encore jeudi »). Les limites ne bougent pas ; une tâche qui ajoute 1 px à la page fermée les dépasse.
 const LIGNE_VEILLE = 22;
 
 test('v12 (4/9) · la page du soir, remplie comme le contrôle, grandit de 120 px au plus depuis la v11 (390 × 844, texte par défaut), en clair et en sombre, « Sport en détail » fermé puis ouvert ; avant 4 h, la seule ligne « Encore jeudi » en plus (réserve de la v12.1)', async ({ page }) => {
@@ -438,12 +442,14 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
 
 // ---------- v12.1 (tâche A) : les formes « 3a » (docs/design/retour-claude-design-v3/formes-3a.css) ----------
 
-// Aujourd'hui, avec les zones sûres de l'iPhone (47 en haut) : l'en-tête est un bandeau --surface, bord à bord et jusqu'en haut
-// de l'écran (sa marge intérieure du haut, la zone sûre + 10), coins du bas à 30 ; la date en capsule --bg, en pilule ; le grand
-// titre en 40/47, 700. Les rubriques sont à plat (ni fond ni rayon, rien sur les côtés), un filet --line au-dessus, sauf la
-// première sous le bandeau ; leur titre en 700. Une carte (les replis) a le rayon 24 ; la bande du bas, ses boutons en pilule.
-// Avec « ‹ Retour », puis sous le bandeau « Nouvelle version prête », le bandeau tient : bord à bord, sous la barre ou le bandeau.
-test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en haut, la date en capsule, le grand titre de 40, les rubriques à plat séparées d\'un filet, les cartes de 24, la bande en pilules ; avec « ‹ Retour » et sous « Nouvelle version prête », en clair et en sombre', async ({ page }) => {
+// Aujourd'hui, avec les zones sûres de l'iPhone (47 en haut) : la date en capsule, en pilule ; le grand titre en 40/47, 700. Les
+// rubriques sont à plat (ni fond ni rayon, rien sur les côtés), un filet --line au-dessus, sauf la première sous l'en-tête ; leur
+// titre en 700. Une carte (les replis) a le rayon 24 ; la bande du bas, ses boutons en pilule.
+// v13 (spec §3.4, tâche 2) : plus de bandeau. L'en-tête n'a ni fond ni rayon, il est dans les marges de la page, sous la zone
+// sûre (12 de marge intérieure en haut ; v12.1 : un bandeau --surface bord à bord jusqu'en haut de l'écran, la zone sûre + 10,
+// coins du bas à 30), et la date passe en capsule --surface (--bg sur le bandeau). Avec « ‹ Retour » (dans la barre du haut,
+// v13), l'en-tête vient 2 sous la barre ; sous le bandeau « Nouvelle version prête », la barre vient sous lui.
+test('v12.1 (A) · Aujourd\'hui : l\'en-tête sans bandeau dans les marges de la page (v13), la date en capsule, le grand titre de 40, les rubriques à plat séparées d\'un filet, les cartes de 24, la bande en pilules ; avec « ‹ Retour » et sous « Nouvelle version prête », en clair et en sombre', async ({ page }) => {
   await simulerZonesSures(page);
   await verserControle(page);
   const mesure = () => page.evaluate(() => {
@@ -459,9 +465,11 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
         gauche: Math.round(b.left), droite: Math.round(b.right), titre: s(c.querySelector('.titre-rubrique')).fontWeight };
     });
     const bandeau = document.querySelector('.bandeau');
+    const barre = document.querySelector('main > .barre-haut');
     return {
       fond: s(entete).backgroundColor, rayon: rayons(entete), boite: [r.left, r.right, Math.round(r.top)], largeur: innerWidth,
       paddingHaut: s(entete).paddingTop, sousBandeau: bandeau ? Math.round(bandeau.getBoundingClientRect().bottom) : 0,
+      sousBarre: Math.round(barre.getBoundingClientRect().bottom), retour: Boolean(barre.querySelector('.retour')),
       // L'interlettrage, en em de sa taille (.03em de 13 px, --t-note). Le rayon : 999, celui de la planche (la moitié de sa
       // hauteur d'une ligne de la relecture finale au 16/11 ; plus bas, la capsule sur deux lignes).
       capsule: [s(sur).backgroundColor, s(sur).borderTopLeftRadius, s(sur).paddingTop, s(sur).paddingLeft,
@@ -480,18 +488,21 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
       if (bandeauMaj) await page.evaluate(() => window.__carnet.etatApp.maj({ majDisponible: true }));
       await aller(page, '#/aujourdhui');
       await aller(page, aller_);
-      if (aller_ !== '#/aujourdhui') await expect(page.locator('.entete-jour .barre-retour')).toBeVisible();
+      if (aller_ !== '#/aujourdhui') await expect(page.locator('main > .barre-haut .barre-retour')).toBeVisible();
       if (bandeauMaj) await expect(page.locator('.bandeau')).toBeVisible();
       await expect(page.locator('.aujourdhui .ligne-rdv, .aujourdhui .ligne-evenement').first()).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await stabiliser(page);
       const m = await mesure();
       const quoi = `${schema} · ${cas}`;
-      expect([m.fond, m.rayon], quoi).toEqual([rgb(t.surface), '0px 0px 30px 30px']);
-      // Bord à bord, et jusqu'en haut de l'écran (sous le bandeau « Nouvelle version prête », qui prend la zone sûre).
-      expect(m.boite, quoi).toEqual([0, m.largeur, m.sousBandeau]);
-      expect(m.paddingHaut, quoi).toBe(bandeauMaj ? '10px' : '57px');
-      expect(m.capsule, quoi).toEqual([rgb(t.bg), '999px', '5px', '12px', '0.030']);
+      expect([m.fond, m.rayon], quoi).toEqual([TRANSPARENT, '0px 0px 0px 0px']);
+      // Dans les marges de la page ; sous la zone sûre (Aujourd'hui), 2 sous la barre du haut (avec « ‹ Retour »), et la zone
+      // sûre n'est pas comptée deux fois sous le bandeau « Nouvelle version prête ».
+      expect(m.retour, quoi).toBe(aller_ !== '#/aujourdhui');
+      expect(m.boite, quoi).toEqual([16, m.largeur - 16, m.retour ? m.sousBarre + 2 : m.sousBandeau + (bandeauMaj ? 0 : 47)]);
+      if (bandeauMaj) expect(m.sousBarre, quoi).toBe(m.sousBandeau + 44);
+      expect(m.paddingHaut, quoi).toBe('12px');
+      expect(m.capsule, quoi).toEqual([rgb(t.surface), '999px', '5px', '12px', '0.030']);
       // 2,35 rem et 2,75 rem de 17 px : 40 / 47 (le grand titre de 3a ; 34 / 41 en v12).
       expect(m.grand, quoi).toEqual([39.95, 46.75, '700']);
       // Les rubriques : à plat, rien sur les côtés (de la marge de 16 au bord droit moins 16), un filet au-dessus sauf la première.
@@ -503,7 +514,7 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
         expect(x.padding, `${quoi} · rubrique ${i + 1}`).toBe(premiere ? '6px 0px 8px 0px' : '14px 0px 8px 0px');
         expect(x.gauche >= 16 && x.droite <= m.largeur - 16, `${quoi} · rubrique ${i + 1} dans les marges`).toBe(true);
       }
-      expect(m.premiere, `${quoi} : la première rubrique suit le bandeau`).toBe(aller_ === '#/aujourdhui');
+      expect(m.premiere, `${quoi} : la première rubrique suit l'en-tête`).toBe(aller_ === '#/aujourdhui');
       expect(m.carte, quoi).toBe('24px');
       expect(m.bande.length, quoi).toBeGreaterThan(1);
       expect(m.bande.every((x) => x === '999px'), `${quoi} : la bande en pilules`).toBe(true);
@@ -515,9 +526,9 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
 // de la planche, à la lettre) : au rayon 999, à toute taille. Sur une ligne (17 px), une pilule, dont aucune lettre ne sort. Sur
 // deux lignes (47 et 53 px, le lundi 16 novembre, le plus long), un ovale : son bord arrondi touche les lettres droites qui
 // ouvrent et ferment ses lignes (le « L » de LUNDI, le « N » de NOVEMBRE), un défaut accepté de la planche (docs/decisions.md,
-// v12.1.0), noté dans les annotations du test ; les lignes restent dans la boîte de la capsule, et la capsule dans le bandeau et
-// dans l'écran. À 390 et à 375, en clair et en sombre.
-test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : au rayon 999 de la planche, une pilule sur une ligne, dont aucune lettre ne sort ; un ovale sur deux lignes, dans le bandeau', async ({ page }) => {
+// v12.1.0), noté dans les annotations du test ; les lignes restent dans la boîte de la capsule, et la capsule dans l'en-tête (le
+// bandeau jusqu'à la v12.1) et dans l'écran. À 390 et à 375, en clair et en sombre.
+test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : au rayon 999 de la planche, une pilule sur une ligne, dont aucune lettre ne sort ; un ovale sur deux lignes, dans l\'en-tête', async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 10, 16, 21, 0));
   await page.reload();
   await appPrete(page);
@@ -550,7 +561,11 @@ test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : 
       }
     }
     return { lignes: Math.round((r.height - 10) / parseFloat(s.lineHeight)), rayonCss: s.borderTopLeftRadius, rayon, demi: r.height / 2, sorties, horsBoite,
-      dansBandeau: r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 && r.right <= innerWidth + 0.5 };
+      // v13 : plus de bandeau bord à bord ; l'en-tête est dans les marges de la page. Mesuré le 14/12/2026 (WebKit, 390) : à 47
+      // et 53 px, la capsule dépasse de 4 px la boîte de l'en-tête à droite (378 contre 374), dans la marge de la page, comme
+      // elle dépassait déjà du contenu du bandeau en v12.1 (dans sa marge intérieure). On la veut dans l'en-tête en hauteur et à
+      // gauche, et à droite dans la marge (16) et dans l'écran.
+      dansLEntete: r.left >= b.left - 0.5 && r.right <= b.right + 16.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 && r.right <= innerWidth + 0.5 };
   });
   for (const [schema] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
@@ -565,7 +580,7 @@ test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : 
         expect(m.rayonCss, quoi).toBe('999px');
         expect(Math.abs(m.rayon - m.demi), `${quoi} : une pilule, ou un ovale`).toBeLessThan(0.5);
         expect(m.horsBoite, `${quoi} : les lignes dans la boîte de la capsule`).toEqual([]);
-        expect(m.dansBandeau, `${quoi} : la capsule dans le bandeau`).toBe(true);
+        expect(m.dansLEntete, `${quoi} : la capsule dans l'en-tête (sa marge à droite comprise)`).toBe(true);
         if (px === 17) expect(m.sorties, quoi).toEqual([]);
         else if (m.sorties.length) test.info().annotations.push({ type: 'défaut accepté (planche)', description: `${quoi} : ${m.sorties.join(', ')}` });
       }
@@ -637,7 +652,8 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     window.__panne = true;
     j.patch = (...a) => (window.__panne ? Promise.reject(new Error('panne d\'essai')) : vrai.apply(j, a));
   });
-  // Ce que l'en-tête montre sous sa ligne de titre : sa hauteur, et les textes visibles qui y sont peints.
+  // Ce que l'en-tête montre sous sa ligne de titre : sa hauteur, et les textes visibles qui y sont peints. v13 (spec §3.4) : sans
+  // bandeau, l'en-tête finit 8 sous sa ligne de titre (sa marge intérieure du bas ; 18 dans le bandeau de la v12.1).
   const dessous = () => entete.evaluate((e) => {
     const ligne = e.querySelector('.ligne-jour').getBoundingClientRect();
     const textes = [...e.querySelectorAll('*')].filter((x) => !x.closest('.ligne-jour, .barre-retour, .visuellement-cache')
@@ -651,7 +667,7 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     await expect(page.locator('.liste-evenements > li')).toHaveCount(3);
     await expect(entete.locator('.zones-jour, .sous-jour')).toHaveCount(0);
     await expect(page.getByRole('img', { name: /^Émotions/ })).toHaveCount(0);
-    expect(await dessous(), schema).toEqual({ hauteur: 18, textes: [] });
+    expect(await dessous(), schema).toEqual({ hauteur: 8, textes: [] });
     await expect(annonce).toHaveAttribute('aria-live', 'polite');
     await expect(annonce).toHaveClass('visuellement-cache');
     await expect(annonce).toHaveText('');
@@ -661,9 +677,10 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     await expect(annonce).toHaveText('Enregistré');
     await expect(annonce).toHaveClass('visuellement-cache');
     expect(await annonce.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }), schema).toEqual([1, 1]);
-    expect(await dessous(), schema).toEqual({ hauteur: 18, textes: [] });
+    expect(await dessous(), schema).toEqual({ hauteur: 8, textes: [] });
     expect(await premiere(), schema).toBe(avant);
-    // Une panne d'écriture : le message, visible sous le titre, dans le bandeau, en --text, et toujours annoncé.
+    // Une panne d'écriture : le message, visible sous le titre, dans l'en-tête (le bandeau jusqu'à la v12.1), en --text, et
+    // toujours annoncé.
     await installerPanne();
     await toucher(page, 'Lieu', 'Bureau');
     await expect(annonce).toHaveText(ECHEC);
@@ -672,9 +689,9 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     expect((await dessous()).textes, schema).toEqual([ECHEC]);
     const vu = await annonce.evaluate((e) => {
       const [r, b, g] = [e, e.closest('.entete-jour'), e.closest('.entete-jour').querySelector('.grand-titre')].map((x) => x.getBoundingClientRect());
-      return { couleur: getComputedStyle(e).color, sousLeTitre: r.top >= g.bottom - 0.5, dansLeBandeau: r.bottom <= b.bottom - 17.5 };
+      return { couleur: getComputedStyle(e).color, sousLeTitre: r.top >= g.bottom - 0.5, dansLEntete: r.bottom <= b.bottom - 7.5 };
     });
-    expect(vu, schema).toEqual({ couleur: rgb(t.text), sousLeTitre: true, dansLeBandeau: true });
+    expect(vu, schema).toEqual({ couleur: rgb(t.text), sousLeTitre: true, dansLEntete: true });
     // La panne passée (le nouvel essai, 1,5 s plus tard, réussit) : « Enregistré » annoncé, la ligne repart.
     await page.evaluate(() => { window.__panne = false; });
     await expect(annonce).toHaveText('Enregistré');

@@ -277,10 +277,11 @@ test('Analyse : « Historique › » et trois portes vers Comprendre, plus d\'Ex
     await expect(page.getByRole('heading', { name: retire })).toHaveCount(0);
   }
 
-  // Le sélecteur colle sur les sections qu'il règle.
+  // Le sélecteur colle sur les sections qu'il règle. v13 (spec §3.4, tâche 2) : sous la barre du haut, en verre au défilement
+  // (44 sous la zone sûre, nulle ici ; en haut de l'écran jusqu'à la v12.1).
   const selecteur = page.locator('.selecteur-periode');
   await page.getByRole('heading', { name: 'Les plus fréquents' }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  await expect.poll(async () => Math.round((await selecteur.boundingBox()).y)).toBe(0);
+  await expect.poll(async () => Math.round((await selecteur.boundingBox()).y)).toBe(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('main')).not.toContainText(/NaN|undefined|Infinity|%/);
 });

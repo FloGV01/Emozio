@@ -2,8 +2,6 @@ import { html, useEffect, useRef, useState } from '../lib.js';
 import { lireLocal, ecrireLocal } from '../hooks.js';
 import { Icones } from '../icones.js';
 
-const ECART_SOUS_BANDEAU = 8;
-
 // Section repliable ; quand elle contient des données, sa ligne les résume.
 // `memoriser` : l'état ouvert ou fermé est gardé d'une ouverture de l'app à l'autre.
 // `resumeSous` : pour un titre long, le résumé passe sous le titre au lieu d'y être coupé.
@@ -14,9 +12,9 @@ const ECART_SOUS_BANDEAU = 8;
 // §5.4) : plus de carré coloré ; un repli ouvre quelque chose, son icône est à l'accent, et son chevron en --contour.
 // `caler` (v6.1) : à l'ouverture par un toucher, la page se cale pour montrer le repli en haut de
 // l'écran, en douceur, ou d'un saut si « Réduire les animations » est actif. Jamais au chargement
-// (un repli resté ouvert ne fait rien défiler), jamais à la fermeture. Le haut de l'écran est sous le
-// bandeau « Nouvelle version prête » quand il est là (collé en haut, zone sûre comprise), sinon sous la
-// zone sûre (scroll-margin-top du repli).
+// (un repli resté ouvert ne fait rien défiler), jamais à la fermeture. Le haut de l'écran est sous la
+// barre du haut (v13 : 44 px sous la zone sûre, plus 8 d'écart, le scroll-margin-top du repli), et sous le bandeau
+// « Nouvelle version prête » quand il est là (collé en haut, zone sûre comprise ; --zone-haut vaut alors 0 dans main).
 export function Repli({ cle, titre, resume, memoriser = true, resumeSous = false, cleStockage = `carnet:repli:${cle}`, surBascule, caler = false, icone, children }) {
   const [ouvert, setOuvert] = useState(() => memoriser && lireLocal(cleStockage, false) === true);
   const zone = useRef(null);
@@ -33,7 +31,7 @@ export function Repli({ cle, titre, resume, memoriser = true, resumeSous = false
     aCaler.current = false;
     const reduit = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const bandeau = document.querySelector('.bandeau');
-    const haut = bandeau ? bandeau.getBoundingClientRect().height + ECART_SOUS_BANDEAU : parseFloat(getComputedStyle(zone.current).scrollMarginTop) || 0;
+    const haut = (bandeau ? bandeau.getBoundingClientRect().height : 0) + (parseFloat(getComputedStyle(zone.current).scrollMarginTop) || 0);
     const cible = window.scrollY + zone.current.getBoundingClientRect().top - haut;
     window.scrollTo({ top: Math.max(0, Math.round(cible)), behavior: reduit ? 'auto' : 'smooth' });
   }, [ouvert]);

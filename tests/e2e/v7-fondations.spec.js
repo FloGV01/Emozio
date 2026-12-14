@@ -193,10 +193,12 @@ test('v12.1 : un choix non fait et un champ ont le fond --surface, avec leur con
   }
 });
 
-// v12 (4/9, spec §5.4) : la barre d'onglets façon iOS. Fond --barre, filet de 0,5 en haut (sur Aujourd'hui, la bande du bas
-// le porte au-dessus d'elle) ; icônes de 25 au trait, libellés de 10 en 500, en --text-2 ; l'onglet actif en --accent-texte,
-// avec son icône pleine et son libellé en 600, sans pilule.
-test('barre d\'onglets façon iOS, en clair et en sombre : fond --barre, icônes de 25 ; l\'onglet actif en --accent-texte, icône pleine et libellé en 600, sans pilule', async ({ page }) => {
+// v12 (4/9, spec §5.4) : la barre d'onglets façon iOS. Icônes de 25 au trait, libellés de 10 en 500, en --text-2 ; l'onglet
+// actif en --accent-texte, avec son icône pleine et son libellé en 600, sans pilule.
+// v13 (spec §3.4, tâche 2) : la barre devient une capsule de verre flottante, de 64 (le fond --verre, translucide, au lieu de
+// --barre ; ni bord ni filet du haut, mais le contour de verre et l'ombre de la maquette). Le contraste des libellés se lit
+// sur --bg : le verre est le fond de la page à 70 % (66 % en sombre), sur ce qui défile dessous, flouté.
+test('barre d\'onglets façon iOS, en clair et en sombre : la capsule de verre de 64 (v13), icônes de 25 ; l\'onglet actif en --accent-texte, icône pleine et libellé en 600, sans pilule', async ({ page }) => {
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
     await page.emulateMedia({ colorScheme: schema });
@@ -226,17 +228,19 @@ test('barre d\'onglets façon iOS, en clair et en sombre : fond --barre, icônes
         };
       });
       const quoi = `${schema} · ${hash}`;
-      expect(r.fond, quoi).toBe(rgb(t.barre));
+      const verre = canaux(t.verre);
+      expect(r.fond, quoi).toBe(`rgba(${verre.slice(0, 3).join(', ')}, ${Number(t.verre.match(/[\d.]+\)$/)[0].slice(0, -1))})`);
       expect(r.bord, quoi).toBe('0px');
-      expect(r.filet, quoi).toBe(hash === '#/aujourdhui' ? 'none' : `${rgb(t.line)} 0px 0.5px 0px 0px inset`);
-      expect(r.hauteur).toBe(50);
+      // Le contour de verre (0,5 tout autour, 1 en haut) et l'ombre, partout (la bande du bas ne la touche plus).
+      expect(r.filet, quoi).toMatch(/inset, .* 0px 1px 0px 0px inset, .* 0px 10px 30px 0px$/);
+      expect(r.hauteur).toBe(64);
       expect(r.onglets.map((o) => o.nom)).toEqual(['Aujourd\'hui', 'Analyse', 'Bien-être', 'Soins', 'Réglages']);
       for (const o of r.onglets) {
         expect(o.classe, `${o.nom} : aucune teinte`).toBe('onglet');
         expect([o.icone, o.taille, o.pilule], `${quoi} · ${o.nom}`).toEqual(['25×25', '10px', 'rgba(0, 0, 0, 0)']);
         if (o.actif) expect([o.couleur, o.graisse, o.pleine], `${quoi} · ${o.nom}`).toEqual([rgb(t['accent-texte']), '600', true]);
         else expect([o.couleur, o.graisse, o.pleine], `${quoi} · ${o.nom}`).toEqual([rgb(t['text-2']), '500', false]);
-        expect(contraste(o.couleur, rgb(t.barre)), `${quoi} · ${o.nom}`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(o.couleur, rgb(t.bg)), `${quoi} · ${o.nom}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   }

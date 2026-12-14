@@ -31,7 +31,8 @@ const geometrieSoir = (page) => page.evaluate(() => {
   const bande = r('.actions-flottantes');
   return {
     large: document.documentElement.scrollWidth > window.innerWidth, entete: r('.entete-jour').top, premiere: r('main.aujourdhui > .carte-champ').top,
-    // Le contenu de l'en-tête (v12.1 : son bandeau teinté monte jusqu'en haut de l'écran, sous l'encoche ; son contenu reste dessous).
+    // Le contenu de l'en-tête (v12.1 : son bandeau teinté montait jusqu'en haut de l'écran ; v13 : plus de bandeau, l'en-tête et
+    // son contenu sont sous l'encoche).
     contenu: r('.entete-jour > :first-child').top,
     bande: [bande.top, bande.bottom], onglets: [r('.onglets').top, r('.onglets').bottom],
     bandeau: document.querySelector('.bandeau') ? [r('.bandeau').bottom, r('.bandeau > span').top] : null,
@@ -53,7 +54,7 @@ async function diagnostic(page) {
   return dl.evaluate((l) => Object.fromEntries([...l.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])));
 }
 
-test('Q27 · avec les zones sûres de l\'iPhone (47 en haut, 34 en bas, 390 × 844), en clair et en sombre, à 21 h et entre 0 h et 4 h : l\'en-tête sous l\'encoche, la bande collée aux onglets, le soir défilé jusqu\'à sa dernière carte ; le Diagnostic les donne, sans marge du soir', async ({ page }) => {
+test('Q27 · avec les zones sûres de l\'iPhone (47 en haut, 34 en bas, 390 × 844), en clair et en sombre, à 21 h et entre 0 h et 4 h : l\'en-tête sous l\'encoche, la rangée d\'actions 10 au-dessus de la capsule des onglets (v13), le soir défilé jusqu\'à sa dernière carte ; le Diagnostic les donne, sans marge du soir', async ({ page }) => {
   await simulerZonesSures(page);
   for (const [schema] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
@@ -69,12 +70,13 @@ test('Q27 · avec les zones sûres de l\'iPhone (47 en haut, 34 en bas, 390 × 8
       await expect.poll(async () => (await entreeDuJour(page))?.traitementPris, quoi).toBe('traitementPris:oui');
       const g = await geometrieSoir(page);
       expect(g.large, quoi).toBe(false);
-      // L'en-tête sous l'encoche (v12.1 : son contenu ; le bandeau, lui, part du haut de l'écran), la bande du bas collée aux
-      // onglets, les onglets au-dessus de la barre d'accueil.
+      // L'en-tête sous l'encoche (v13 : sans bandeau, l'en-tête entier ; jusqu'à la v12.1, le bandeau partait du haut de
+      // l'écran). v13 (spec §3.4) : la capsule des onglets, de 64, flotte 22 au-dessus du bas (la barre d'accueil, 34, moins 12) ;
+      // la rangée d'actions, 10 au-dessus d'elle (collée jusqu'à la v12.1, la barre de 50 + 34 jusqu'en bas).
       expect(g.contenu, quoi).toBeGreaterThanOrEqual(47);
-      expect(Math.round(g.entete), `${quoi} : le bandeau jusqu'en haut`).toBe(0);
-      expect(Math.abs(g.bande[1] - g.onglets[0]), quoi).toBeLessThanOrEqual(0.5);
-      expect(g.onglets[1] - g.onglets[0], quoi).toBe(50 + 34);
+      expect(g.entete, `${quoi} : l'en-tête sous l'encoche`).toBeGreaterThanOrEqual(47);
+      expect(Math.round(g.onglets[0] - g.bande[1]), quoi).toBe(10);
+      expect([Math.round(g.onglets[1] - g.onglets[0]), Math.round(844 - g.onglets[1])], quoi).toEqual([64, 34 - 12]);
       expect(await margeAFondDePage(page), `${quoi} : la dernière carte au-dessus de la bande, la page défilée`).toBeGreaterThanOrEqual(0);
       const d = await diagnostic(page);
       expect(d, quoi).toMatchObject({ Fenêtre: '390 × 844', 'Zones sûres': 'haut 47 · bas 34 · gauche 0 · droite 0', 'Hauteur utile': '763 px' });

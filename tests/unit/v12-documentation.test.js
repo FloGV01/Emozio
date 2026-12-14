@@ -53,13 +53,14 @@ test('docs/decisions.md : l\'entrée v12.0.0, la liste de la spec §8, ses écar
   const v12 = entreeV12();
   assert.ok(v12, 'entrée v12.0.0 absente');
   // Une seule entrée de version 12.0.0, juste après celle de la v11 ; celle de la v12.0.1 la suit (13/11), puis celle de la
-  // v12.1.0, la dernière (14/11).
+  // v12.1.0 (14/11). v13 (tâche 2) : l'entrée de la v13.0.0, tenue pendant la construction, vient après, la dernière.
   assert.deepEqual(entrees().filter((x) => x.includes('**Version 12.0.0**')).map((x) => x.split('\n', 1)[0]), ['## 2026-11-09 : v12.0.0, la musique de Détente et un design simple']);
   const titres = entrees().map((e) => e.split('\n', 1)[0]);
-  assert.equal(titres.at(-1), TITRE_V121);
-  assert.equal(titres.at(-2), TITRE_V1201);
-  assert.equal(titres.at(-3), '## 2026-11-09 : v12.0.0, la musique de Détente et un design simple');
-  assert.equal(titres.at(-4), '## 2026-11-08 : v11.0.0, six retours après la v10');
+  assert.match(titres.at(-1), /^## 2026-12-14 : v13\.0\.0, /);
+  assert.equal(titres.at(-2), TITRE_V121);
+  assert.equal(titres.at(-3), TITRE_V1201);
+  assert.equal(titres.at(-4), '## 2026-11-09 : v12.0.0, la musique de Détente et un design simple');
+  assert.equal(titres.at(-5), '## 2026-11-08 : v11.0.0, six retours après la v10');
   for (const x of ['docs/superpowers/specs/2026-11-09-emozio-v12-design.md', 'docs/superpowers/plans/2026-11-09-emozio-v12.md', '`FORMAT_VERSION` 9']) assert.ok(v12.includes(x), x);
   assert.match(v12, /`DB_VERSION` 6, confirmé/);
   // La spec §8 : les décisions du §2, les jetons, l'accent B et son sens, les graphiques, les icônes pleines (B1), la coche, les

@@ -291,11 +291,12 @@ test('une demande qui attend son retour : Mes refuges, vide puis plein, mène au
   await collerCode(page).click();
   await expect(champCode(page)).toBeVisible();
   expect(await adresse(page)).toBe('/#/refuges/reglages');
-  // Plein : seul, sous l'en-tête, avant les cartes ; le retour des réglages y ramène.
+  // Plein : seul, sous l'en-tête, avant les cartes ; le retour des réglages y ramène. (v13 : la barre du haut, premier enfant de
+  // main, n'est pas du contenu : l'ordre se lit sans elle.)
   await ecrireMeta(page, 'refuges', { titres: 'Pluie lente', playlists: [{ nom: 'Détente', lien: lienS(1), source: 'spotify', morceaux: gardes(1, 3) }] });
   await ouvrirRefuges(page);
   await expect(liensMorceaux(page)).toHaveCount(3);
-  expect(await ecran(page).evaluate((m) => [...m.children].map((e) => e.className)).then((c) => c.slice(0, 3)))
+  expect(await ecran(page).evaluate((m) => [...m.children].filter((e) => !e.classList.contains('barre-haut')).map((e) => e.className)).then((c) => c.slice(0, 3)))
     .toEqual(['entete-pousse', 'btn-lien coller-code', 'lignes-playlists']);
   expect((await collerCode(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
   await collerCode(page).click();

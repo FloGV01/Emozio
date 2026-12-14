@@ -118,7 +118,9 @@ const verifierMorceaux = async (zone, nomListe, attendus) => {
   return liste;
 };
 // Les blocs de Mes refuges, de haut en bas.
-const ordreRefuges = (page) => ecran(page).evaluate((m) => [...m.children].map((e) => e.className || e.tagName.toLowerCase()));
+// v13 (spec §3.4, tâche 2) : la barre du haut (« ‹ Retour » et le titre compact) est le premier enfant de main ; elle n'est pas
+// du contenu de l'écran, l'ordre se lit sans elle.
+const ordreRefuges = (page) => ecran(page).evaluate((m) => [...m.children].filter((e) => !e.classList.contains('barre-haut')).map((e) => e.className || e.tagName.toLowerCase()));
 
 // ---------- Les réglages : la saisie de la v11 ----------
 

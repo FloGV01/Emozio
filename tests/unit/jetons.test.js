@@ -143,17 +143,29 @@ test('v12.1 : les formes : rayon des cartes 24, marge 16, grand titre 40/47 (pla
 // fais comme Claude Design a défini ») : aucun écart de forme. La pastille, le bouton de segmenté et la capsule de la date
 // (.sur-titre) reprennent le rayon 999 de la planche (26, puis la moitié de la hauteur d'une ligne, depuis la relecture de la
 // tâche A et la relecture finale), « En consultation » (.pilule) aussi, comme un .btn.
-test('v12.1 : les formes 3a sont fondues dans les feuilles : chaque déclaration de formes-3a.css est dans une règle d\'un de ses sélecteurs, sans écart', () => {
+// v13 (spec §3.4, tâche 2) : le bandeau teinté d'Aujourd'hui disparaît ; ses quatre déclarations ne sont plus dans les
+// feuilles, et la capsule de la date, posée sur le fond de la page, passe de --bg à --surface (la maquette). Elles sont
+// remplacées, pas oubliées : la nouvelle règle est vérifiée plus bas.
+const REMPLACEES_V13 = new Set([
+  '.entete-jour { margin: calc(-1 * var(--zone-haut)) calc(-1 * var(--marge)) 8px; }',
+  '.entete-jour { padding: calc(var(--zone-haut) + 10px) var(--marge) 18px; }',
+  '.entete-jour { background: var(--surface); }',
+  '.entete-jour { border-radius: 0 0 30px 30px; }',
+  '.sur-titre { background: var(--bg); }',
+]);
+test('v12.1 : les formes 3a sont fondues dans les feuilles : chaque déclaration de formes-3a.css est dans une règle d\'un de ses sélecteurs, sans écart (hors ce que la v13 remplace)', () => {
   const FORMES = sansCommentaires(lire(join(RACINE, 'docs', 'design', 'retour-claude-design-v3', 'formes-3a.css')));
   const selecteurs = (sel) => sel.split(/,(?![^(]*\))/).map((x) => x.replace(/\s+/g, ' ').trim());
   const PLUS_FORTS = { '.action-bande': '.actions-flottantes .action-bande', '.fab': '.actions-flottantes .fab' };
   const fautes = [];
+  const remplacees = [];
   let n = 0;
   for (const [, sel, corps] of FORMES.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const s of selecteurs(sel)) {
       for (const [, prop, val] of corps.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) {
         n += 1;
         const decl = `${prop}: ${val.trim()};`;
+        if (REMPLACEES_V13.has(`${s} { ${decl} }`)) { remplacees.push(`${s} { ${decl} }`); continue; }
         // Un élément de la bande : sa règle sous .actions-flottantes, et la sienne seule s'il en a une (.fab, hors de la bande).
         const cibles = PLUS_FORTS[s] ? [PLUS_FORTS[s], ...(REGLES.some(([x]) => selecteurs(x).includes(s)) ? [s] : [])] : [s];
         if (!cibles.every((c) => REGLES.some(([x, d]) => selecteurs(x).includes(c) && d.includes(decl)))) fautes.push(`${s} { ${decl} }`);
@@ -162,6 +174,12 @@ test('v12.1 : les formes 3a sont fondues dans les feuilles : chaque déclaration
   }
   assert.ok(n >= 30, `${n} déclarations lues`);
   assert.deepEqual(fautes, []);
+  assert.deepEqual(remplacees.sort(), [...REMPLACEES_V13].sort(), 'les déclarations que la v13 remplace sont toutes dans la planche');
+  // Ce qui les remplace : l'en-tête sans fond, sans rayon ni marges négatives ; la date en capsule --surface.
+  const regle = (sel) => REGLES.filter(([x]) => selecteurs(x).includes(sel)).map(([, d]) => d).join(' ');
+  assert.doesNotMatch(regle('.entete-jour'), /background|border-radius|margin/);
+  assert.match(regle('.entete-jour'), /padding: 12px 0 8px;/);
+  assert.match(regle('.sur-titre'), /background: var\(--surface\);/);
   // Aucune règle d'un élément que la planche met en pilule n'y remet un autre rayon que 999 (le segmenté « petit » avait
   // --r-petit, la pastille et le segmenté 26, la capsule de la date la moitié de sa hauteur, « En consultation » 26) ; une
   // règle qui vise un de ces éléments par une autre de ses classes est vue par le contrôle global (v7-controle.spec.js,

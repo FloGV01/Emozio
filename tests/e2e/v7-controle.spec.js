@@ -62,7 +62,7 @@ const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 // de texte qui dépasse de sa boîte jusque hors de l'écran. N'est pas compté ce qui est dans une zone qui défile de côté,
 // ou coupé exprès par une ellipse (un résumé sur une ligne) ; un parent qui masque seulement son débordement ne suffit
 // pas : ce qu'il coupe serait perdu. `dans` (v11) : ces éléments seuls et ce qu'ils contiennent, sans la largeur de la page,
-// qu'un voisin peut élargir.
+// qu'un voisin peut élargir. v13 (tâche 2) : les capsules flottantes du bas (.bas-flottant) sont hors de main, elles aussi.
 const debordements = (page, dans = null) => page.evaluate((sel) => {
   const fautes = [];
   const dedans = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5;
@@ -78,7 +78,7 @@ const debordements = (page, dans = null) => page.evaluate((sel) => {
   if (!sel && document.documentElement.scrollWidth > innerWidth + 0.5) fautes.push(`page : ${document.documentElement.scrollWidth} px de large`);
   const plage = document.createRange();
   const elements = sel ? [...document.querySelectorAll(sel)].flatMap((e) => [e, ...e.querySelectorAll('*')])
-    : document.querySelectorAll('main *, .parcours *, .moment-plein *, .bandeau *, .voile *, .feuille *');
+    : document.querySelectorAll('main *, .bas-flottant *, .parcours *, .moment-plein *, .bandeau *, .voile *, .feuille *');
   for (const el of elements) {
     if (el.closest('.visuellement-cache') || getComputedStyle(el).visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();

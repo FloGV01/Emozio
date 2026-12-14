@@ -449,7 +449,7 @@ export function Aujourdhui({ date: dateRoute, depuisHistorique = false }) {
     ${confirmerEffacer && html`<${Confirmation} titre=${`Effacer la journée du ${formaterJour(date)} ?`}
       texte=${`Les épisodes, symptômes et émotions du moment de ce jour sont conservés.${evenements && evenements.avecMemo.has(`journal:${date}`) ? ' Le mémo vocal de cette journée est effacé aussi.' : ''}`}
       action="Effacer" surAnnuler=${() => setConfirmerEffacer(false)} surConfirmer=${effacerJournee} />`}
-    <div class="actions-flottantes">
+    <div class="actions-flottantes capsule-actions">
       <a class="action-bande moment-difficile" href="#/moment-difficile" aria-label="Moment difficile">
         ${Icones.respiration()}<span class="libelle-action">Moment difficile</span></a>
       ${date === aujourdhui && html`<a class="action-bande moment" href="#/moment" aria-label="Émotion du moment">

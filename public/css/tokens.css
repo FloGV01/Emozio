@@ -19,13 +19,14 @@
 :root {
   color-scheme: light dark;
 
-  /* Base (spec v12 §5.2 ; valeurs 3a en v12.1 ; palette A en v13, spec §3.1). --surface : les cartes, le bandeau d'Aujourd'hui,
-     et le fond d'un choix non fait. --surface-2 : un remplissage discret, jamais un choix ; un lien (--accent-texte) y garde
-     4,79:1 en clair (v13 ; 4,73:1 en v12.1, 4,49:1 en v12, sous 4,5 : la règle « jamais sur --surface-2 » est gardée, par
-     prudence). --barre : la bande du bas et les onglets. --line : les filets décoratifs. --contour : ce qui se touche sans être
-     choisi (choix non faits, champs, roues), à 3:1 au moins sur le fond, la carte et --surface-2. --text-2 : AA sur le fond, la
-     carte et --surface-2. --barre, --desactive, --piste et la rampe --donnee-1 à 3 sont dérivés de la base (carte
-     « couleurs » du plan v13). */
+  /* Base (spec v12 §5.2 ; valeurs 3a en v12.1 ; palette A en v13, spec §3.1). --surface : les cartes, la capsule de la date
+     d'Aujourd'hui (v13 : le bandeau n'est plus) et le fond d'un choix non fait. --surface-2 : un remplissage discret, jamais
+     un choix ; un lien (--accent-texte) y garde 4,79:1 en clair (v13 ; 4,73:1 en v12.1, 4,49:1 en v12, sous 4,5 : la règle
+     « jamais sur --surface-2 » est gardée, par prudence). --barre : la bande du bas et les onglets jusqu'à la v12.1 ; en v13,
+     plus rien ne le peint (les capsules flottantes sont en --verre), il reste une couleur de la base. --line : les filets
+     décoratifs. --contour : ce qui se touche sans être choisi (choix non faits, champs, roues), à 3:1 au moins sur le fond,
+     la carte et --surface-2. --text-2 : AA sur le fond, la carte et --surface-2. --barre, --desactive, --piste et la rampe
+     --donnee-1 à 3 sont dérivés de la base (carte « couleurs » du plan v13). */
   --bg: #fdfefc;
   --surface: #eef6ea;
   --surface-2: #e1eed9;
@@ -194,9 +195,28 @@
   --cible-bouton: 52px;
   --h-grille-humeur: 56px;
   --h-grille-intensite: 64px;
-  --h-bande: 64px;
-  /* Hauteur de la barre d'onglets, sans la zone du bas de l'iPhone : 1 de filet, 4 de marge, 45 d'onglet. */
-  --hauteur-onglets: 50px;
+  /* Le bas d'écran flottant (v13, spec §3.4 et §2.1 e à g) : la capsule des onglets (64, rayon 32), posée à
+     --bas-capsules du bas de l'écran (14 au moins, la zone de la barre d'accueil moins 12 : 22 sur l'iPhone) ; sur Aujourd'hui,
+     la rangée d'actions (52) 10 au-dessus. Le dégradé qui part du fond de la page monte de --fondu-bas au-dessus de la
+     capsule la plus haute ; il bloque les touchers, comme les trous entre capsules. --haut-onglets et --haut-actions : le
+     haut de chaque capsule, compté du bas de l'écran ; --reserve-onglets et --reserve-actions : ce qu'une page garde en bas
+     pour que sa dernière ligne passe au-dessus du dégradé, au bout du défilement. */
+  --h-capsule-onglets: 64px;
+  --h-capsule-actions: 52px;
+  --ecart-capsules: 10px;
+  --fondu-bas: 16px;
+  --bas-capsules: max(14px, calc(var(--zone-bas) - 12px));
+  --haut-onglets: calc(var(--bas-capsules) + var(--h-capsule-onglets));
+  --haut-actions: calc(var(--haut-onglets) + var(--ecart-capsules) + var(--h-capsule-actions));
+  --reserve-onglets: calc(var(--haut-onglets) + var(--fondu-bas));
+  --reserve-actions: calc(var(--haut-actions) + var(--fondu-bas));
+  /* La barre du haut (v13, grand-titre.js) : 44 sous la zone sûre du haut. Les trois suivantes sont posées par le JS sur
+     .app, à ces valeurs tant qu'il ne l'a pas fait : la hauteur du bandeau « Nouvelle version prête » (bandeau-maj.js),
+     l'effacement du grand titre et le verre de la barre, de 0 à 1 (grand-titre.js). */
+  --h-barre-haut: 44px;
+  --h-bandeau: 0px;
+  --p-grand-titre: 0;
+  --p-titre: 0;
   /* Zones sûres de l'iPhone (encoche et barre d'accueil), lues ici seulement (v8, Q27) : tout le reste passe par ces
      variables. Les tests les simulent (47 en haut et 34 en bas, les valeurs de l'iPhone en 390 × 844), et le Diagnostic
      affiche celles de l'app installée. */
@@ -289,6 +309,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --duree: 0ms; --duree-anim: 0ms; --duree-glisse: 0ms; }
+}
+/* « Réduire la transparence » (spec v13 §3.5) : le verre devient le fond de la page, dans les deux thèmes (le flou est
+   retiré dans composants.css et ecrans.css). */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --verre: var(--bg); --verre-epais: var(--bg); }
 }
 /* « Augmenter le contraste » (spec v13 §3.3) : l'anneau d'un aplat passe à 3 px, à la couleur du texte, dans les deux thèmes.
    Les écrans de l'émotion et « Réveil la nuit » gardent le leur, transparent (ils le redéclarent). */

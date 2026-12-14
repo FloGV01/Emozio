@@ -94,10 +94,10 @@
 .soins .vide { margin: var(--esp-4) 0; }
 .entretoise { flex: 1; }
 .pied-collant {
-  position: sticky; bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); margin: 0 calc(-1 * var(--marge)); padding: 12px var(--marge);
+  position: sticky; bottom: var(--reserve-onglets); margin: 0 calc(-1 * var(--marge)); padding: 12px var(--marge);
   background: var(--bg); border-top: 1px solid var(--line); font-size: var(--t-note); line-height: 1.4; color: var(--text-2); text-align: center;
 }
-.soins { padding-bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); min-height: 100dvh; }
+.soins { padding-bottom: var(--reserve-onglets); min-height: 100dvh; }
 
 /* Trois onglets sur 390 px : « Rendez-vous » reste sur une ligne. */
 .soins .segmente.large button { padding: 0 var(--esp-1); white-space: nowrap; }
@@ -175,7 +175,7 @@
 .ajout-question .champ-une-ligne { padding-right: 46px; }
 
 /* Fiches RDV et Traitement */
-.fiche { gap: 16px; padding-bottom: calc(100px + var(--zone-bas)); }
+.fiche { gap: 16px; padding-bottom: var(--reserve-onglets); }
 .fiche > .entete-pousse { margin-bottom: 0; }
 .indicateur-fiche { font-size: var(--t-note); font-weight: 600; color: var(--text); min-width: 5em; text-align: right; }
 .libelle-champ { display: flex; align-items: center; gap: 6px; font-size: var(--t-sous); font-weight: 700; color: var(--text); }
@@ -212,7 +212,7 @@
 
 /* Analyse (v7 en 2b) : les portes en haut (Historique et Épisodes, puis les trois de Comprendre), Ma semaine en tuiles, le
    sélecteur de période qui ne colle que sur les sections qu'il règle (son bloc, .selon-periode). */
-.analyse { gap: 12px; padding-bottom: calc(100px + var(--zone-bas)); }
+.analyse { gap: 12px; padding-bottom: var(--reserve-onglets); }
 .analyse > .entete-onglet { margin-bottom: 2px; }
 .portes-analyse { display: flex; flex-direction: column; gap: 8px; }
 /* L'icône d'une porte (v12, spec §5.4) : à l'accent, sans carré ni couleur de rubrique ; une porte ouvre quelque chose. */
@@ -391,7 +391,7 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
 
 .apercu-page { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: var(--r-petit); background: #FFFFFF; }
 @media print {
-  .onglets, .entete-pousse, .entete-onglet, .actions-col, .soignants .champ-fiche, .bandeau, .toast { display: none !important; }
+  .bas-flottant, .barre-haut, .entete-pousse, .entete-onglet, .actions-col, .soignants .champ-fiche, .bandeau, .toast { display: none !important; }
   .apercu-page { border: 0; width: 100%; }
   body, html { background: #FFFFFF; }
 }
@@ -419,18 +419,21 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
    d'une rubrique et ses choix, choix de 44 (la cible minimale, au lieu des 48 du lot), 10 entre deux rubriques et 6 entre
    les autres blocs. Avant 4 h, « Encore jeudi jusqu'à 4 h. » a sa ligne sous le titre (v12.1 : la ligne du résumé, qui
    l'accueillait sans hauteur de plus, a disparu) : la page grandit alors de 22 px, au-delà des 120 (réserve de la v12.1,
-   docs/decisions.md). Le geste horizontal reste à la page (changer de jour en glissant), le défilement vertical à iOS. */
-/* Un champ qui reçoit le focus (clavier, VoiceOver) défile au-dessus de la bande et des onglets, jamais dessous. */
-html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) + var(--h-bande) + var(--zone-bas)); }
+   docs/decisions.md). Le geste horizontal reste à la page (changer de jour en glissant), le défilement vertical à iOS.
+   v13 (spec §3.4) : plus de bandeau teinté ; le bas d'écran flotte (la rangée d'actions au-dessus de la capsule des
+   onglets) : la page garde en bas --reserve-actions (tokens.css). Mesuré le 14/12/2026 (tâche 2), la page du soir fait
+   1731 px (+120 sur la v11, la limite tout juste), 1985 avec « Sport en détail » ouvert ; avant 4 h, 1753 et 2007. */
+/* Un champ qui reçoit le focus (clavier, VoiceOver) défile au-dessus des capsules du bas, jamais dessous. */
+html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .aujourdhui {
   gap: 6px; padding-top: var(--zone-haut);
-  padding-bottom: calc(var(--hauteur-onglets) + var(--h-bande) + 24px + var(--zone-bas));
+  padding-bottom: var(--reserve-actions);
   touch-action: pan-y pinch-zoom;
 }
 /* Un jour atteint en glissant entre de son côté : un petit déplacement de 200 ms au plus (rien avec « Réduire les
-   animations », base.css). La bande du bas, fixe, ne bouge pas. */
-.entree-veille > :not(.actions-flottantes) { animation: entree-veille var(--duree-anim) ease-out; }
-.entree-lendemain > :not(.actions-flottantes) { animation: entree-lendemain var(--duree-anim) ease-out; }
+   animations », base.css). La rangée d'actions, fixe, et la barre du haut, collée, ne bougent pas. */
+.entree-veille > :not(.actions-flottantes, .barre-haut) { animation: entree-veille var(--duree-anim) ease-out; }
+.entree-lendemain > :not(.actions-flottantes, .barre-haut) { animation: entree-lendemain var(--duree-anim) ease-out; }
 @keyframes entree-veille { from { transform: translateX(-24px); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes entree-lendemain { from { transform: translateX(24px); opacity: .4; } to { transform: none; opacity: 1; } }
 
@@ -445,16 +448,10 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    v12 §5.4). ‹ › sont des ronds neutres de 36 (--rond, une ombre légère en clair, un filet en sombre) dans des cibles de 44,
    à droite du grand titre, centrées sur sa dernière ligne ; › prend --desactive sur aujourd'hui. Dessous, en 15, seulement
    avant 4 h : « Encore jeudi jusqu'à 4 h. » (v12.1 : plus de points des zones ni de résumé sous le titre).
-   v12.1 (spec §3.1, formes 3a) : l'en-tête est un bandeau teinté (--surface), bord à bord et jusqu'en haut de l'écran, barre
-   d'état comprise (marges négatives : la zone sûre du haut, et --marge sur les côtés), coins du bas à 30, 8 sous lui ; ses
-   marges intérieures, zone sûre + 10 en haut, --marge sur les côtés et 18 en bas. Avec « ‹ Retour », la barre de retour est
-   dans le bandeau ; sous le bandeau « Nouvelle version prête », qui prend la zone sûre (--zone-haut à 0 dans main), il part
-   juste sous lui. */
-.entete-jour {
-  display: flex; flex-direction: column;
-  margin: calc(-1 * var(--zone-haut)) calc(-1 * var(--marge)) 8px; padding: calc(var(--zone-haut) + 10px) var(--marge) 18px;
-  background: var(--surface); border-radius: 0 0 30px 30px;
-}
+   v13 (spec §3.4) : le bandeau teinté de la v12.1 (3a) disparaît. L'en-tête est posé sur le fond de la page, 12 sous la zone
+   sûre (la maquette), 8 au-dessus de la première rubrique ; le grand titre se range dans la barre du haut (composants.css),
+   qui porte « ‹ Retour » d'un jour ouvert depuis l'Historique. */
+.entete-jour { display: flex; flex-direction: column; padding: 12px 0 8px; }
 /* En très grand texte, quand le grand titre et ‹ › ne tiennent plus sur une ligne (« Aujourd'hui » à 48 px sur 375), ‹ ›
    passent dessous, à droite, plutôt que de couper le mot : ensemble, dans un même bloc (.navs-jour). */
 .ligne-jour { display: flex; flex-wrap: wrap; align-items: flex-end; margin-right: -4px; }
@@ -464,11 +461,12 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 /* La virgule d'« Aujourd'hui, Jeudi 15 octobre » : lue par VoiceOver, sans taille à l'écran. Elle reste en ligne : un
    élément caché par position: absolute serait un bloc, et le nom accessible lirait « Aujourd'hui , Jeudi ». */
 .virgule-lue { font-size: 0; line-height: 0; }
-/* La date, en capsule --bg sur le bandeau (v12.1, 3a) : marges 5 × 12, rayon 999, interlettrage .03em. En très grand texte,
-   elle passe sur deux lignes, sans sortir du bandeau : un ovale, dont le bord arrondi touche les lettres qui ouvrent et
-   ferment ses lignes, un défaut accepté de la planche (décision de l'utilisateur du 16/11 ; docs/decisions.md, v12.1.0). */
+/* La date, en capsule (v12.1, 3a) : marges 5 × 12, rayon 999, interlettrage .03em ; v13 : en --surface, sur le fond de la
+   page (en --bg sur le bandeau de la v12.1). En très grand texte, elle passe sur deux lignes, sans sortir de l'écran : un
+   ovale, dont le bord arrondi touche les lettres qui ouvrent et ferment ses lignes, un défaut accepté de la planche (décision
+   de l'utilisateur du 16/11 ; docs/decisions.md, v12.1.0). */
 .sur-titre {
-  max-width: 100%; padding: 5px 12px; border-radius: 999px; background: var(--bg);
+  max-width: 100%; padding: 5px 12px; border-radius: 999px; background: var(--surface);
   font: 600 var(--t-note)/1.25 var(--police); letter-spacing: .03em; text-transform: uppercase; color: var(--text-2); overflow-wrap: break-word;
 }
 .fin-titre { white-space: nowrap; }
@@ -484,7 +482,6 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .nav-jour::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--rond); box-shadow: var(--rond-ombre); }
 .nav-jour svg { position: relative; width: 18px; height: 18px; }
 .nav-jour[disabled] { color: var(--desactive); cursor: default; }
-.entete-jour > .barre-retour { margin: 0 -8px; }
 /* La ligne sous le titre (v12.1, spec §2 point 2) : elle n'existe que pour « Encore jeudi jusqu'à 4 h. » avant 4 h, ou
    pour le message d'échec d'écriture, qui prend sa place, en --text ; sur deux lignes et plus au besoin (grand texte).
    Elle n'a que du texte : elle laisse passer les touchers (v11, contrôle des 44 pt). « Enregistré » n'est plus qu'annoncé
@@ -663,16 +660,17 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 /* « Soirée terminée » : une seule couleur, plus d'arc-en-ciel (brief §6). */
 .fini-soir .phrase-recap .valeur { color: var(--text); }
 
-/* Bande du bas (P5 ; v12, spec §5.4) : 64 de haut, au-dessus des onglets, de la même matière qu'eux (--barre), un filet de
-   0,5 en haut ; trois boutons de 48, chacun avec son icône, le même corps de texte (15/600). « Émotion », le plus large
-   (flex 1,2), est le seul aplat d'accent ; « Moment difficile » (sur deux lignes, 113 de large) et « + Épisode » (flex 1)
-   sont neutres : la carte et le contour. Un jour passé n'a pas d'Émotion, donc pas d'aplat. Rien de touchable ne passe
-   dessous. v12.1 (3a) : les trois boutons en pilule (plus bas, .action-bande et .fab de la bande). */
+/* Rangée d'actions d'Aujourd'hui (P5 ; v12, spec §5.4 ; v13, spec §3.4 et §2.1 d) : trois boutons, chacun avec son icône,
+   le même corps de texte (15/600). « Émotion », le plus large (flex 1,2), est le seul aplat d'accent ; « Moment difficile »
+   (sur deux lignes, 113 de large) et « + Épisode » (flex 1) sont neutres. Un jour passé n'a pas d'Émotion, donc pas d'aplat.
+   v12.1 (3a) : les trois boutons en pilule. v13 : la rangée flotte, sans fond, 10 au-dessus de la capsule des onglets, 12
+   du bord, 8 entre les boutons ; ses boutons de 52 sont en verre épais (« Émotion » reste un aplat d'accent, son anneau en
+   plus), avec une ombre portée. Elle reste rendue par l'écran (« Émotion » dépend du jour affiché), au-dessus du bas
+   flottant (app.js), qui monte d'autant pour prendre les touchers entre ses boutons et autour : rien ne se touche dessous. */
 .actions-flottantes {
-  position: fixed; left: 0; right: 0; bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); z-index: 9;
-  height: var(--h-bande); display: flex; align-items: center; gap: var(--ecart);
-  padding: 0 calc(var(--marge) + var(--zone-droite)) 0 calc(var(--marge) + var(--zone-gauche));
-  background: var(--barre); box-shadow: inset 0 .5px 0 var(--line);
+  position: fixed; left: 0; right: 0; bottom: calc(var(--haut-onglets) + var(--ecart-capsules)); z-index: 11;
+  height: var(--h-capsule-actions); display: flex; align-items: center; gap: 8px;
+  padding: 0 calc(12px + var(--zone-droite)) 0 calc(12px + var(--zone-gauche));
 }
 .ligne-date-fixe { color: var(--text-2); font-size: var(--t-sous); min-height: var(--cible); display: flex; align-items: center; }
 
@@ -733,7 +731,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .import .actions-col, .effacer .actions-col { margin-top: 0; }
 
 /* Export PSY et Vue soignants */
-.export-psy, .soignants { gap: 14px; padding-bottom: calc(100px + var(--zone-bas)); }
+.export-psy, .soignants { gap: 14px; padding-bottom: var(--reserve-onglets); }
 .export-psy > .entete-pousse, .soignants > .entete-pousse { margin-bottom: 0; }
 .statut-centre { font-size: var(--t-sous); text-align: center; margin-top: -4px; }
 .lien-centre { align-self: center; font-size: var(--t-sous); }
@@ -770,21 +768,26 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .activite-tete { display: flex; align-items: center; justify-content: space-between; min-height: var(--cible); }
 .activite-tete .etiquette { margin: 0; }
 .repli-corps .etiquette { font-size: var(--t-sous); margin-bottom: 0; }
-/* Bande du bas : ses mesures sont en em de la bande (1rem, la base de 17 px), pour que sa largeur suive la taille du
+/* La rangée d'actions (la « bande du bas » jusqu'à la v12.1 ; v13 : trois capsules flottantes, sans fond à elle) : ses
+   mesures sont en em de la rangée (1rem, la base de 17 px), pour que sa largeur suive la taille du
    texte d'iOS. Quand les trois ne tiennent plus sur une ligne (grand texte, écran étroit), « Moment difficile » perd
    son libellé (reste son icône, avec son nom accessible) ; plus grand encore, « + Épisode » ne garde que son « + »
    (son nom reste « Épisode ») : « Émotion » garde son nom en toutes lettres et reste le plus large (P5). */
 .actions-flottantes { flex-wrap: nowrap; container: bande / inline-size; font-size: 1rem; }
 .actions-flottantes .action-bande, .actions-flottantes .fab {
-  position: static; min-width: 0; height: var(--cible-grille); border-radius: 999px;
+  position: static; min-width: 0; height: var(--h-capsule-actions); border-radius: 999px;
   display: flex; align-items: center; text-decoration: none; white-space: nowrap;
-  background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--contour);
+  background: var(--verre-epais); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  color: var(--text); box-shadow: inset 0 0 0 .5px var(--verre-bord), var(--ombre);
   font-size: var(--t-sous); line-height: 1.2; font-weight: 600;
 }
 .actions-flottantes .action-bande svg { width: 20px; height: 20px; flex: none; }
 .actions-flottantes .action-bande { gap: 7px; padding: 0 .6em 0 10px; }
 .actions-flottantes .action-bande.moment-difficile { flex: none; width: 6.65rem; padding: 0 8px; line-height: 1.15; white-space: normal; }
-.actions-flottantes .action-bande.moment { flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); }
+.actions-flottantes .action-bande.moment {
+  flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent);
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix), var(--ombre);
+}
 .actions-flottantes .action-bande.moment .libelle-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .actions-flottantes .fab { flex: 1 1 0; justify-content: center; gap: .3em; padding: 0 8px; }
 .actions-flottantes .fab svg { width: 1.2em; height: 1.2em; flex: none; }
@@ -1542,7 +1545,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 /* Analyse v5 : Ma semaine, sélecteur collant, Mes jours, Ta journée, barres en jours */
 /* « Tes points positifs », « Tes gratitudes » : un texte sans espace passe à la ligne (relecture finale de la v11). */
 .lignes-semaine { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--t-corps); line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.selecteur-periode { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: var(--bg); }
+/* v13 : collé sous la barre du haut (et sous le bandeau « Nouvelle version prête » quand il est là). */
+.selecteur-periode { position: sticky; top: calc(var(--h-bandeau) + var(--zone-haut) + var(--h-barre-haut)); z-index: 5; padding: 6px 0; background: var(--bg); }
 /* v6 : du plus bas au plus haut des anciennes notes d'un jour, sous le point de la note du jour */
 .g-trait { stroke: var(--donnee); stroke-width: 2; stroke-linecap: round; opacity: .7; }
 .g-choix { fill: var(--surface-2); }

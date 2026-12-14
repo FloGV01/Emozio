@@ -1,9 +1,9 @@
 import { html } from '../lib.js';
 import { Icones } from '../icones.js';
 
-// Barre d'onglets façon iOS (v12, spec §5.4) : fond --barre ; l'onglet actif est en --accent-texte, avec son icône pleine et
-// son libellé en 600, sans pilule (composants.css) : la forme dit aussi quel onglet est ouvert, pas la couleur seule. Les
-// autres sont au trait, en --text-2. v7 : Aujourd'hui · Analyse · Bien-être · Soins · Réglages ; l'Historique rejoint
+// Barre d'onglets façon iOS (v12, spec §5.4) : l'onglet actif est en --accent-texte, avec son icône pleine et son libellé en
+// 600, sans pilule (composants.css) : la forme dit aussi quel onglet est ouvert, pas la couleur seule. Les autres sont au
+// trait, en --text-2. v13 (spec §3.4) : une capsule de verre (64 de haut, rayon 32) qui flotte en bas (.bas-flottant, app.js). v7 : Aujourd'hui · Analyse · Bien-être · Soins · Réglages ; l'Historique rejoint
 // l'Analyse (sa porte). `icone` : la clé de l'icône quand elle diffère de l'id (l'icône pleine ajoute « Plein » à la clé).
 export const ONGLETS_V1 = [
   { id: 'aujourdhui', libelle: "Aujourd'hui", hash: '#/aujourdhui' },
@@ -14,7 +14,7 @@ export const ONGLETS_V1 = [
 ];
 
 export function BarreOnglets({ actif, onglets = ONGLETS_V1 }) {
-  return html`<nav class="onglets" aria-label="Navigation principale">
+  return html`<nav class="onglets capsule-onglets" aria-label="Navigation principale">
     ${onglets.map((o) => {
       const cle = o.icone || o.id;
       const estActif = o.id === actif;
