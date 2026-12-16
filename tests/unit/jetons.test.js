@@ -129,10 +129,11 @@ test('v13 : les écrans de l\'émotion gelés aux valeurs de la v12.1, en valeur
 
 // Relecture de la tâche 4 : la marge était restée à 14, celle du lot 2b, au lieu des 16 de la spec. v12.1 (3a) : cartes de 24,
 // grand titre 40/47 ; --r-moyen, --r-bouton et --r-petit ne changent pas (les tuiles de l'Analyse les lisent), ce qui se
-// touche passe en pilule par sélecteur.
-test('v12.1 : les formes : rayon des cartes 24, marge 16, grand titre 40/47 (plafonné à 48), titre de section 22/28, libellé d\'onglet 10 ; les rayons 12, 12 et 10 inchangés', () => {
+// touche passe en pilule par sélecteur. v13 (spec §2.1 i et §3.5, tâche 4) : l'interligne du grand titre se resserre, à 1,05 de
+// sa taille comme dans la maquette (42 au texte par défaut, 47 en v12.1 ; 50,4 au plafond de 48) ; sa taille ne change pas.
+test('v12.1 : les formes : rayon des cartes 24, marge 16, grand titre de 40 (plafonné à 48 ; interligne serré depuis la v13), titre de section 22/28, libellé d\'onglet 10 ; les rayons 12, 12 et 10 inchangés', () => {
   assert.deepEqual(['r-carte', 'marge', 't-grand-titre', 'l-grand-titre', 't-titre-section', 'l-titre-section', 't-onglet'].map((n) => clair[n]),
-    ['24px', '16px', 'min(2.35rem, 48px)', 'min(2.75rem, 58px)', '1.294rem', '1.647rem', '10px']);
+    ['24px', '16px', 'min(2.35rem, 48px)', 'calc(var(--t-grand-titre) * 1.05)', '1.294rem', '1.647rem', '10px']);
   assert.deepEqual(['r-moyen', 'r-bouton', 'r-petit', 'r-feuille'].map((n) => clair[n]), ['12px', '12px', '10px', '24px']);
   for (const n of ['r-carte', 'marge', 't-grand-titre', 'l-grand-titre']) assert.equal(sombreSeul[n], undefined, n);
 });
@@ -832,4 +833,47 @@ test('v12.1.2 · les titres en gras : chaque règle partagée de ce qui nomme a 
   assert.ok(aElles.some(([s]) => s === '.moment-difficile .libelle-section'), 'Moment difficile : .libelle-section en 600');
   assert.ok(aElles.some(([s]) => s.includes('.ecran-noir') && s.includes('.une-chose') && s.includes('.titre-parcours')), '« Réveil la nuit », Une chose à la fois : le nom et le titre en 600');
   assert.ok(aElles.some(([s]) => s.includes('.lecteur-crise') && s.includes('.parcours-tete .nom') && s.includes('.titre-parcours')), 'les exercices courts : le nom et le titre en 600');
+});
+
+// v13 (spec §2.1 i et §3.5, plan tâche 4) : la typographie resserrée. Le grand titre de chaque écran (celui d'un onglet, d'un écran
+// poussé, et celui d'Aujourd'hui) a l'interlettrage de la maquette, −0,022 em, et un interligne serré : 1,05 de sa taille pour
+// celui d'Aujourd'hui (40, la maquette), 1,1 pour les autres (30 ; 38 avant, 1,27). La police et les tailles ne changent pas, en
+// rem : le très grand texte les fait suivre. Le corps reste à 0 : aucune règle de html ou de body ne pose d'interlettrage. La
+// question d'un parcours et le titre d'En consultation, qui ne sont pas des grands titres, gardent 30 / 38.
+test('v13 · la typographie resserrée : les grands titres en −0,022 em, interligne 1,05 (Aujourd\'hui) et 1,1 (onglets, écrans poussés) ; le corps à 0', () => {
+  assert.equal(clair['ls-grand-titre'], '-.022em');
+  assert.equal(clair['l-titre-ecran'], 'calc(var(--t-ecran) * 1.1)');
+  assert.equal(clair['l-ecran'], '2.235rem', 'la question d\'un parcours garde 30 / 38');
+  for (const n of ['ls-grand-titre', 'l-titre-ecran']) assert.equal(sombreSeul[n], undefined, n);
+  for (const [sel, interligne] of [['.titre-onglet', '--l-titre-ecran'], ['.titre-ecran', '--l-titre-ecran'], ['.grand-titre', '--l-grand-titre']]) {
+    const d = declDe(sel);
+    assert.match(d, /letter-spacing: var\(--ls-grand-titre\);/, `${sel} : interlettrage`);
+    assert.ok(d.includes(`/var(${interligne}) var(--police);`), `${sel} : interligne ${interligne}`);
+    assert.equal((d.match(/letter-spacing:/g) || []).length, 1, `${sel} : un seul interlettrage`);
+  }
+  for (const sel of ['.titre-question', '.titre-consultation']) assert.ok(declDe(sel).includes('var(--t-ecran)/var(--l-ecran)'), sel);
+  assert.deepEqual(REGLES.filter(([s, d]) => decoupe(s).some((x) => ['html', 'body'].includes(x)) && /letter-spacing/.test(d)).map(([s]) => s), []);
+});
+
+// v13 (spec §3.5, plan tâche 4) : la liste groupée a sa classe, .groupe (.carte-groupe jusqu'à la v12.1, renommée : une classe,
+// une règle). Arrondie au rayon des cartes (inchangé, spec §2.1 g), sur --surface, sans ombre ; ses rangées sont séparées d'un
+// filet de 0,5 px en boîte (une bordure de 0,5 px disparaît dans WebKit sur une rangée posée à un demi-pixel), décalé de 16 (52
+// après une icône, .avec-carres), comme les listes de l'iPhone ; la première rangée n'en a pas, sauf sous un texte du groupe.
+test('v13 · la liste groupée : .groupe arrondie au rayon des cartes, sur --surface, sans ombre ; des filets de 0,5 décalés de 16 entre ses rangées ; plus de .carte-groupe', () => {
+  const d = declDe('.groupe');
+  for (const x of ['background: var(--surface);', 'border-radius: var(--r-carte);', 'box-shadow: none;', 'overflow: hidden;', 'padding: 0;']) assert.ok(d.includes(x), `.groupe : ${x}`);
+  const filet = REGLES.find(([s]) => decoupe(s).includes(':is(.groupe.liste, .groupe .liste) > li + li::before'));
+  assert.ok(filet, 'le filet entre deux rangées');
+  for (const x of ['position: absolute;', 'top: 0;', 'left: var(--filet-retrait, 16px);', 'right: 0;', 'height: .5px;', 'background: var(--line);']) assert.ok(filet[1].includes(x), `filet : ${x}`);
+  assert.ok(decoupe(filet[0]).includes('.groupe > * + .liste > li:first-child::before'), 'sous un texte du groupe, la première rangée aussi');
+  assert.match(declDe(':is(.groupe.liste, .groupe .liste) > li'), /border-top: 0; pointer-events: none;/);
+  // La rangée, positionnée, ne prend pas les touchers (WebKit lui donnait la ligne de pixels où elle commence, le bas de la
+  // cible d'au-dessus) : son contenu, si.
+  assert.equal(declDe(':is(.groupe.liste, .groupe .liste) > li > *'), 'pointer-events: auto;');
+  assert.equal(declDe('.avec-carres'), '--filet-retrait: 52px;', 'après une icône (12 + 28 + 12)');
+  const restes = [...CSS, ...JS].filter((f) => /carte-groupe/.test(sansCommentaires(lire(f)))).map(rel);
+  assert.deepEqual(restes, []);
+  // Une rangée touchée s'éclaire, sans rétrécir dans son groupe (la maquette, .ligne:active) : en mouvement réduit aussi.
+  assert.match(declDe('html .groupe .ligne-carte[data-appui="presse"]'), /background: var\(--surface-2\);/);
+  assert.match(declDe('html .groupe .ligne-carte[data-appui]'), /transform: none; opacity: 1;/);
 });

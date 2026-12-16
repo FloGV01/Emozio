@@ -497,7 +497,7 @@ const ECRANS = (ids) => [
   ['Vue soignants', (p) => aller(p, '#/soignants'), 'canvas.apercu-page'],
   ['Réglages', (p) => aller(p, '#/reglages'), '.reglages .a-propos'],
   ['Réglages › Le soir', (p) => aller(p, '#/reglages/journee'), '.ma-journee .avec-carres'],
-  ['Réglages › Listes', (p) => aller(p, '#/reglages/listes'), '.listes .carte-groupe'],
+  ['Réglages › Listes', (p) => aller(p, '#/reglages/listes'), '.listes .groupe'],
   ['Réglages › Émotions', (p) => aller(p, '#/reglages/emotions'), '.reglages-emotions .bouton-definition'],
   // v8 (9/9) : le sens corrigé d'Irrité, ouvert dans son champ, et « Revenir au texte d'Emozio ».
   ['Réglages › Émotions, un sens corrigé', (p) => p.getByRole('button', { name: /^Irrité/ }).click(), '.reglages-emotions .champ-definition + .revenir-carnet'],
@@ -790,6 +790,55 @@ for (const schema of ['light', 'dark']) {
     expect(fautes).toEqual({});
     expect(debordants, 'les écrans hérités, et la taille où ils commencent à déborder').toEqual(HERITES);
   });
+}
+
+// v13 (plan, tâche 4) : les listes groupées et la typographie resserrée, au contrôle global. Les écrans de listes (Réglages et ses
+// écrans, Soins, Bien-être, Programme, l'Analyse, l'Historique, Mon plan), en clair et en sombre, à 390 et à 375 px, du texte par
+// défaut (17 px) au très grand texte (23, 33, 40, 47 et 53 px) : rien ne sort de l'écran de côté (debord), tout texte garde 4,5:1
+// sur son fond (contraste), et chaque cible reçoit un doigt de 44 pt (cible). Les défauts hérités, relevés avec ce même test sur le
+// code d'avant la tâche (c7bfe0a), sont dans LISTES_HERITES : pour chaque écran, la taille où chaque sorte de défaut commence. La
+// liste est exacte, en clair comme en sombre : un défaut nouveau, ou qui commence plus tôt, échoue ; un défaut hérité qui commence
+// plus tard, ou plus du tout, doit y être mis à jour. Les débordements à 390 sont ceux de HERITES, plus haut.
+const LISTES = ['Analyse', 'Historique', 'Bien-être', 'Programme', 'Soins, Rendez-vous', 'Soins, Notes', 'Soins, Traitement', 'Réglages',
+  'Réglages › Le soir', 'Réglages › Listes', 'Réglages › Émotions', 'Réglages › une liste', 'Réglages › Rappels', 'Réglages › Moment difficile',
+  'Réglages › Me ressourcer', 'Mon plan'];
+// Relevé sur c7bfe0a, le même en clair et en sombre. Les débordements sont ceux de HERITES (à 375, l'Historique dès 47 px, ses
+// puces « nuit mal · … ») ; « Monter » des éléments d'une liste (Réglages › une liste), dès 23 px, a une cible de 44 sur 44 en
+// partie recouverte par sa voisine. La tâche en retire un : à 375, dès le texte par défaut, « Rechercher une mise à jour »
+// (Réglages, À propos), une cible de 44 posée à une fraction de pixel, perdait une ligne de pixels au profit de sa rangée ou de
+// la suivante ; les rangées d'une liste groupée ne prennent plus les touchers, seul leur contenu (composants.css).
+const LISTES_HERITES = {
+  390: { 'Historique': { debord: 53 }, 'Réglages': { debord: 53 }, 'Réglages › une liste': { cible: 23 }, 'Soins, Rendez-vous': { debord: 47 },
+    'Soins, Traitement': { debord: 40 } },
+  375: { 'Historique': { debord: 47 }, 'Réglages': { debord: 53 }, 'Réglages › une liste': { cible: 23 }, 'Soins, Rendez-vous': { debord: 47 },
+    'Soins, Traitement': { debord: 40 } },
+};
+for (const schema of ['light', 'dark']) {
+  for (const largeur of [390, 375]) {
+    test(`v13 · les écrans de listes à ${largeur} px ${schema === 'light' ? 'en clair' : 'en sombre'}, du texte par défaut à 53 px : rien ne déborde de côté, contraste de 4,5:1, cibles de 44 pt, hors défauts hérités`, async ({ page }) => {
+      test.setTimeout(600000);
+      await page.setViewportSize({ width: largeur, height: 844 });
+      const herites = LISTES_HERITES[largeur];
+      const vus = {};
+      const fautes = await parcourir(page, schema, async (nom) => {
+        const f = [];
+        for (const taille of [17, 23, 33, 40, 47, 53]) {
+          await page.evaluate((t) => { document.documentElement.style.fontSize = t === 17 ? '' : `${t}px`; window.scrollTo(0, 0); }, taille);
+          await stabiliser(page);
+          const sortes = { debord: await debordements(page), contraste: await contrastesFaibles(page), cible: await ciblesPetites(page) };
+          for (const [sorte, liste] of Object.entries(sortes)) {
+            if (!liste.length) continue;
+            vus[nom] = { [sorte]: taille, ...vus[nom] };
+            if (!(taille >= (herites[nom] || {})[sorte])) f.push(...liste.slice(0, 4).map((x) => `${taille} px : ${sorte} : ${x}`));
+          }
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.scrollTo(0, 0); });
+        return f;
+      }, (ids) => ECRANS(ids).filter(([nom]) => LISTES.includes(nom)));
+      expect(fautes).toEqual({});
+      expect(vus, 'les défauts hérités, et la taille où ils commencent').toEqual(herites);
+    });
+  }
 }
 
 // v11 (8/11) : la capsule du mot choisi, à la carte du bas (elle reste dans la carte, avant la flèche) et à l'écran 3 (elle tient

@@ -316,7 +316,8 @@ test('grand texte (17 à 28 px, 390 et 375) : rien ne sort des cartes, choix fai
 // ---------- En-tête ----------
 
 // v12 (4/9, spec §5.4) : l'en-tête façon App Store. Le sur-titre en capitales, 13/600 en --text-2, avec son chevron bas (v12.1 :
-// dans sa capsule --bg) ; le grand titre, 40/47 en 700 (v12.1 ; 34/41 en v12) ; le titre entier ouvre le sélecteur de date ; ‹ › dans des ronds neutres de 36, des cibles de
+// dans sa capsule --bg) ; le grand titre, 40/42 en 700 (v13, spec §2.1 i, tâche 4 : interligne de 1,05 de la taille ; 40/47 en
+// v12.1 ; 34/41 en v12) ; le titre entier ouvre le sélecteur de date ; ‹ › dans des ronds neutres de 36, des cibles de
 // 44 ; › en --desactive sur aujourd'hui. Le nom accessible ne change pas.
 test('en-tête façon App Store : le sur-titre « JEUDI 15 OCTOBRE ⌄ » en 13/600, le grand titre « Aujourd\'hui » en 40/700 (v12.1), ‹ › dans des ronds neutres, › grisé sur aujourd\'hui ; un autre jour, « Mercredi 14 » sous « OCTOBRE »', async ({ page }) => {
   const mesure = () => page.locator('.entete-jour').evaluate((e) => {
@@ -346,7 +347,8 @@ test('en-tête façon App Store : le sur-titre « JEUDI 15 OCTOBRE ⌄ » en 13/
     await expect(titre).toHaveAccessibleName('Aujourd\'hui, Jeudi 15 octobre');
     expect(await titreVu(page)).toBe('Aujourd\'hui Jeudi 15 octobre');
     const m = await mesure();
-    expect(m.grand, schema).toEqual(['Aujourd\'hui, ', 39.95, 47, '700', rgb(t.text)]);
+    // Interligne : 42 depuis la v13 (spec §2.1 i, tâche 4 : 1,05 × 40, la typographie resserrée de la maquette) ; 47 en v12.1.
+    expect(m.grand, schema).toEqual(['Aujourd\'hui, ', 39.95, 42, '700', rgb(t.text)]);
     expect(m.sur, schema).toEqual(['Jeudi 15 octobre', 13, '600', 'uppercase', rgb(t['text-2'])]);
     expect(contraste(m.sur[4], rgb(t.bg)), schema).toBeGreaterThanOrEqual(4.5);
     expect(m.surAuDessus, 'le sur-titre au-dessus du grand titre').toBe(true);

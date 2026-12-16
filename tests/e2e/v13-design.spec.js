@@ -1248,3 +1248,102 @@ test('v13 · le retour à l\'appui : au doigt, après un petit délai, l\'élém
   await leverDoigt(bureau);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 });
+
+// ---------- Tâche 4 : listes groupées et typographie resserrée (spec §2.1 g et i, §3.5) ----------
+
+// Les groupes visibles d'un écran : leur style, et pour chaque rangée (un li de leur liste), son filet (le ::before) et sa
+// bordure du haut. `apres` : la rangée a un frère avant elle dans le groupe (une autre rangée, ou un texte du groupe ; ce qui
+// précède le groupe n'en est pas).
+const groupesDe = (page) => page.evaluate(() => [...document.querySelectorAll('main .groupe')].filter((g) => g.getBoundingClientRect().height > 0).map((g) => {
+  const s = getComputedStyle(g);
+  const gauche = g.getBoundingClientRect().left;
+  const listes = g.matches('.liste') ? [g] : [...g.querySelectorAll(':scope > .liste')];
+  const rangees = listes.flatMap((l) => [...l.children].filter((li) => li.tagName === 'LI').map((li, i) => {
+    const f = getComputedStyle(li, '::before');
+    const filet = f.content !== 'none' && f.content !== 'normal' ? [Math.round(li.getBoundingClientRect().left + parseFloat(f.left) - gauche), f.height, f.backgroundColor] : null;
+    return { texte: li.textContent.trim().slice(0, 24), apres: i > 0 || (l !== g && Boolean(l.previousElementSibling)), carres: l.classList.contains('avec-carres'), filet, bord: getComputedStyle(li).borderTopWidth };
+  }));
+  return { classe: g.className, fond: s.backgroundColor, rayons: ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((c) => s[`border${c}Radius`]), ombre: s.boxShadow, debord: s.overflow, rangees };
+}));
+
+test('v13 · les listes groupées (Réglages et ses listes, Soins, Bien-être, Programme, Analyse, Historique) : arrondies au rayon des cartes, sur --surface, sans ombre ; leurs rangées séparées d\'un filet de 0,5 décalé (16, 52 après une icône), la première sans filet ; en clair et en sombre', async ({ page }) => {
+  await verserControle(page);
+  await page.reload();
+  await appPrete(page);
+  const ECRANS = [['#/reglages', '.reglages .a-propos'], ['#/reglages/listes', '.listes .groupe'], ['#/reglages/emotions', '.reglages-emotions .bouton-definition'],
+    ['#/reglages/journee', '.ma-journee .avec-carres'], ['#/reglages/moment-difficile', '.reglage-respiration'], ['#/reglages/ressourcer', '.ligne-interrupteur'],
+    ['#/soins', '.carte-prochain'], ['#/bien-etre', '.bien-etre .entrees'], ['#/bien-etre/programme', '.programme .seance-faite'],
+    ['#/analyse', '.analyse .classements'], ['#/historique', '.historique .semaine']];
+  for (const [schema, t] of THEMES) {
+    await page.emulateMedia({ colorScheme: schema });
+    for (const [route, attendu] of ECRANS) {
+      await aller(page, route);
+      await expect(page.locator(attendu).first()).toBeVisible({ timeout: 15000 });
+      await stabiliser(page);
+      const quoi = `${schema} · ${route}`;
+      expect(await page.locator('.carte-groupe').count(), `${quoi} : plus de .carte-groupe`).toBe(0);
+      const groupes = await groupesDe(page);
+      expect(groupes.length, `${quoi} : des groupes`).toBeGreaterThan(0);
+      let rangees = 0;
+      for (const g of groupes) {
+        expect([g.fond, g.rayons, g.ombre, g.debord], `${quoi} · ${g.classe}`).toEqual([rgb(t.surface), ['24px', '24px', '24px', '24px'], 'none', 'hidden']);
+        for (const r of g.rangees) {
+          rangees += 1;
+          const ou = `${quoi} · ${g.classe} · « ${r.texte} »`;
+          expect(r.bord, `${ou} : pas de bordure`).toBe('0px');
+          expect(r.filet, ou).toEqual(r.apres ? [r.carres ? 52 : 16, '0.5px', rgb(t.line)] : null);
+        }
+      }
+      expect(rangees, `${quoi} : des rangées`).toBeGreaterThan(0);
+    }
+  }
+});
+
+test('v13 · une rangée de liste groupée touchée s\'éclaire (--surface-2) sans rétrécir dans son groupe, puis s\'éteint ; en mouvement réduit aussi, sans opacité', async ({ page }) => {
+  await aller(page, '#/reglages');
+  const listes = page.locator('.groupe .ligne-carte', { hasText: 'Listes' });
+  await expect(listes).toBeVisible();
+  const etat = () => listes.evaluate((e) => [e.getAttribute('data-appui'), getComputedStyle(e).backgroundColor, getComputedStyle(e).transform, getComputedStyle(e).opacity]);
+  for (const [mouvement, t] of [['no-preference', clair], ['reduce', clair]]) {
+    await page.emulateMedia({ reducedMotion: mouvement, colorScheme: 'light' });
+    await poserDoigt(listes);
+    await expect.poll(async () => (await etat())[0], mouvement).toBe('presse');
+    await finirAnimations(listes);
+    expect((await etat()).slice(1), mouvement).toEqual([rgb(t['surface-2']), 'none', '1']);
+    await leverDoigt(listes);
+    await expect.poll(async () => (await etat())[0], mouvement).toBe(null);
+    expect((await etat()).slice(1), mouvement).toEqual(['rgba(0, 0, 0, 0)', 'none', '1']);
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+// Le grand titre d'un onglet, d'un écran poussé et d'Aujourd'hui : l'interlettrage en em de sa taille, l'interligne en part de sa
+// taille ; le corps (body, et le premier texte de l'écran qui n'est pas un titre), son interlettrage.
+const typo = (page, sel) => page.evaluate((s) => {
+  const e = document.querySelector(s);
+  const c = getComputedStyle(e);
+  const corps = getComputedStyle(document.querySelector('main :is(p, li, .ligne-libelle)') || document.body);
+  const taille = parseFloat(c.fontSize);
+  return { taille, lettres: Math.round((parseFloat(c.letterSpacing) / taille) * 1000) / 1000, interligne: Math.round((parseFloat(c.lineHeight) / taille) * 100) / 100,
+    corps: [corps.letterSpacing, getComputedStyle(document.body).letterSpacing], html: getComputedStyle(document.documentElement).letterSpacing };
+}, sel);
+
+test('v13 · la typographie resserrée : le grand titre d\'un onglet, d\'un écran poussé et d\'Aujourd\'hui en −0,022 em, interligne serré (1,1 ; 1,05 pour Aujourd\'hui), en rem ; le corps à 0 ; en clair et en sombre', async ({ page }) => {
+  for (const [schema] of THEMES) {
+    await page.emulateMedia({ colorScheme: schema });
+    for (const [route, sel, interligne, base] of [['#/reglages', 'h1.titre-onglet', 1.1, 1.765], ['#/reglages/listes', 'h1.titre-ecran', 1.1, 1.765], ['#/aujourdhui', '.grand-titre', 1.05, 2.35]]) {
+      await aller(page, route);
+      await expect(page.locator(sel)).toBeVisible();
+      for (const px of [17, 34]) {
+        await page.evaluate((x) => { document.documentElement.style.fontSize = `${x}px`; }, px);
+        const m = await typo(page, sel);
+        const quoi = `${schema} · ${route} · ${px} px`;
+        // En rem : la taille suit le texte (le grand titre d'Aujourd'hui s'arrête à 48).
+        expect(m.taille, quoi).toBeCloseTo(sel === '.grand-titre' ? Math.min(base * px, 48) : base * px, 1);
+        expect([m.lettres, m.interligne], quoi).toEqual([-0.022, interligne]);
+        expect([m.corps, m.html], `${quoi} : le corps`).toEqual([['normal', 'normal'], 'normal']);
+      }
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    }
+  }
+});

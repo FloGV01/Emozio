@@ -48,7 +48,7 @@ export function ListeMorceaux({ playlist, rang = 0 }) {
   const p = normaliserRefuges({ playlists: [playlist] }).playlists[0];
   const lignes = ((p && p.morceaux) || []).map((m) => ({ m, href: (formesDuMorceau(m)[0] || {}).href })).filter((x) => x.href);
   if (!lignes.length) return null;
-  return html`<ul class="liste carte carte-groupe liste-morceaux" aria-label=${`Morceaux de ${nomPlaylist(p, rang)}`}>
+  return html`<ul class="liste carte groupe liste-morceaux" aria-label=${`Morceaux de ${nomPlaylist(p, rang)}`}>
     ${lignes.map(({ m, href }, i) => html`<li key=${i}><a class="ligne-morceau" href=${href} rel="noreferrer"><span class="titre-morceau">${m.titre}</span> ${m.artiste && html`<span class="artiste-morceau">${m.artiste}</span>`}</a></li>`)}
   </ul>`;
 }

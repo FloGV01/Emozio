@@ -152,8 +152,14 @@
   --police: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --police-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --t-ecran: 1.765rem; --l-ecran: 2.235rem;       /* 30 / 38 : titre d'écran, question d'un parcours */
-  /* Le grand titre d'Aujourd'hui (v12.1, 3a : 40 / 47 en 700 ; 34 / 41 en v12), plafonné à 48 px en très grand texte. */
-  --t-grand-titre: min(2.35rem, 48px); --l-grand-titre: min(2.75rem, 58px);
+  /* Le grand titre d'Aujourd'hui (v12.1, 3a : 40 en 700 ; 34 en v12), plafonné à 48 px en très grand texte. v13 (spec §2.1 i
+     et §3.5, tâche 4) : la typographie resserrée de la maquette. Le grand titre de chaque écran (Aujourd'hui, un onglet, un
+     écran poussé) a un interlettrage de −0,022 em et un interligne serré, en part de sa taille, qu'il suit : 1,05 pour celui
+     d'Aujourd'hui (42 ; 47 en v12.1), 1,1 pour les autres (33 ; 38 avant). La question d'un parcours garde 30 / 38, et le
+     corps son interlettrage de 0. */
+  --t-grand-titre: min(2.35rem, 48px); --l-grand-titre: calc(var(--t-grand-titre) * 1.05);
+  --l-titre-ecran: calc(var(--t-ecran) * 1.1);
+  --ls-grand-titre: -.022em;
   --t-titre-section: 1.294rem; --l-titre-section: 1.647rem; /* 22 / 28 : titre de section (Ma journée, v12) */
   --t-parcours: 1.471rem; --l-parcours: 1.882rem; /* 25 / 32 : titre d'un parcours */
   --t-bloc: 1rem; --l-bloc: 1.294rem;             /* 17 / 22 : titre de bloc ou de rubrique */

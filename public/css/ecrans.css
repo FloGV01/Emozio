@@ -441,7 +441,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .bandeau + .aujourdhui { gap: 4px; }
 
 /* En-tête façon App Store (v12, spec §5.4) : le sur-titre en capitales, 13/600 en --text-2 (« JEUDI 15 OCTOBRE ⌄ »), au-dessus
-   du grand titre, 40/47 en 700 (« Aujourd'hui » ; v12.1, 3a : 34/41 en v12), plafonné à 48 px en très grand texte
+   du grand titre, 40 en 700 (« Aujourd'hui » ; v12.1, 3a : 34 en v12 ; 42 d'interligne en −0,022 em depuis la v13, 47
+   avant, tokens.css), plafonné à 48 px en très grand texte
    (--t-grand-titre). Dans le h1, le grand titre vient d'abord (le nom accessible ne change pas, entete-jour.js) :
    column-reverse le met dessous. Le sélecteur de date couvre le titre entier, sur-titre et grand titre (une cible de 44 au
    moins) : le sur-titre seul aurait demandé une rangée de 44, et la page du soir ne doit pas grandir de plus de 120 px (spec
@@ -457,7 +458,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .ligne-jour { display: flex; flex-wrap: wrap; align-items: flex-end; margin-right: -4px; }
 .titre-jour { position: relative; flex: 0 1 auto; max-width: 100%; padding-top: 6px; }
 .titre-jour h1 { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; min-width: 0; color: var(--text); }
-.grand-titre { max-width: 100%; font: 700 var(--t-grand-titre)/var(--l-grand-titre) var(--police); letter-spacing: .01em; overflow-wrap: break-word; }
+.grand-titre { max-width: 100%; font: 700 var(--t-grand-titre)/var(--l-grand-titre) var(--police); letter-spacing: var(--ls-grand-titre); overflow-wrap: break-word; }
 /* La virgule d'« Aujourd'hui, Jeudi 15 octobre » : lue par VoiceOver, sans taille à l'écran. Elle reste en ligne : un
    élément caché par position: absolute serait un bloc, et le nom accessible lirait « Aujourd'hui , Jeudi ». */
 .virgule-lue { font-size: 0; line-height: 0; }
@@ -682,7 +683,6 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .a-propos .texte-carte { font-size: var(--t-corps); }
 .note-carte-interne { font-size: var(--t-note); color: var(--text-2); margin-top: 2px; }
 .marge-interne { padding: 0 16px 10px; margin: 0; }
-.carte-groupe .liste > li { border-top: 1px solid var(--line); }
 .ligne-carte.action { gap: 10px; font-size: var(--t-corps); }
 .ligne-carte.action.petite { font-size: var(--t-sous); min-height: var(--cible); }
 .ligne-carte.action svg { width: 20px; height: 20px; }
@@ -694,8 +694,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .icone-ligne { flex: none; width: 28px; height: 28px; color: var(--text-2); display: grid; place-items: center; }
 :is(a, button).ligne-carte:not([disabled]) > .icone-ligne { color: var(--accent-texte); }
 .ligne-carte .icone-ligne svg, .icone-ligne svg { width: 22px; height: 22px; color: inherit; }
-.liste.avec-carres > li + li { border-top: 0; position: relative; }
-.liste.avec-carres > li + li::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: .5px; background: var(--line); }
+.avec-carres { --filet-retrait: 52px; }
 .avec-carres .ligne-carte { min-height: 52px; padding-left: 12px; gap: 12px; }
 .avec-carres .ligne-champ-reglage { padding-left: 12px; gap: 12px; }
 /* Un libellé coupé sur plusieurs lignes (grand texte) garde 8 px jusqu'aux filets ; sur une ligne, la rangée garde 52. */
@@ -826,9 +825,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .titres-refuges > .libelle-section, .morceaux-moment > .libelle-section { padding: 4px 4px 0; overflow-wrap: anywhere; }
 .morceaux-moment > .note-refuges { padding: 0 4px; overflow-wrap: anywhere; }
 /* Les morceaux (v12) : une rangée par morceau, de 56 au moins, le titre en 16 puis l'artiste en 15, en --text-2 ; ni icône
-   ni chevron. Les filets de 0,5 commencent au texte, comme les listes d'iOS. Un titre sans espace passe à la ligne. */
-.liste-morceaux > li + li { border-top: 0; position: relative; }
-.liste-morceaux > li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: .5px; background: var(--line); }
+   ni chevron. Les filets de 0,5 commencent au texte, comme les listes d'iOS (ceux de toute liste groupée, composants.css). Un
+   titre sans espace passe à la ligne. */
 .ligne-morceau {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 16px;
   color: var(--text); text-decoration: none; overflow-wrap: anywhere;

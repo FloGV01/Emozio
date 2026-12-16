@@ -176,7 +176,7 @@ export function Minuteur() {
       <div class="lecteur-centre">
         <button type="button" class="bouton-lecture grand" aria-label="Commencer" onClick=${commencer}>${Icones.lecture()}</button>
       </div>
-      <ul class="liste carte carte-groupe reglages-lecteur" aria-label="Réglages du minuteur">
+      <ul class="liste carte groupe reglages-lecteur" aria-label="Réglages du minuteur">
         <li>
           <div class="ligne-interrupteur">
             <span class="ligne-libelle" aria-hidden="true">${SON_CHAQUE_MINUTE}</span>

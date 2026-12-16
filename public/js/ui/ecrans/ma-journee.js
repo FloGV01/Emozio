@@ -55,7 +55,7 @@ export function MaJournee() {
   return html`<main class="ecran fiche ma-journee">
     <${Entete} titre="Le soir" retour=${retour} />
     <p class="texte-secondaire">Les champs de la saisie du soir. Un champ masqué garde ses données passées.</p>
-    <ul class="liste carte carte-groupe avec-carres">${j.ordre.map((c, i) => html`<li class="ligne-champ-reglage" key=${c}>
+    <ul class="liste carte groupe avec-carres">${j.ordre.map((c, i) => html`<li class="ligne-champ-reglage" key=${c}>
       <${Icone} champ=${c} /><span class="ligne-libelle">${NOMS_CHAMPS[c]}</span>
       <div class="ordre">
         <button type="button" class="fleche" data-fleche=${`${c}:-1`} aria-label=${`Monter ${NOMS_CHAMPS[c]}`} aria-disabled=${i === 0 ? 'true' : 'false'} onClick=${deplacer(c, -1, i === 0)}>${Icones.monter()}</button>

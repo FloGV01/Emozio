@@ -95,9 +95,9 @@ function MesMots({ ouvert, surOuvrir }) {
     <p class="aide-carte">${surLaCarte.length + autres.length === 0
     ? 'Les mots que tu ajoutes depuis la loupe de l\'émotion du moment, « Ajouter mon mot ».'
     : 'Les mots que tu as ajoutés. Touche un mot pour changer son nom, sa couleur, sa famille ou sa définition.'}</p>
-    ${surLaCarte.length > 0 && html`<ul class="liste carte carte-groupe" aria-label="Sur la carte">${surLaCarte.map(ligne)}</ul>`}
+    ${surLaCarte.length > 0 && html`<ul class="liste carte groupe" aria-label="Sur la carte">${surLaCarte.map(ligne)}</ul>`}
     ${autres.length > 0 && html`<h3 class="sous-titre-mes-mots" id="titre-mis-de-cote">Mis de côté</h3>
-      <ul class="liste carte carte-groupe" aria-labelledby="titre-mis-de-cote">${autres.map(ligne)}</ul>`}
+      <ul class="liste carte groupe" aria-labelledby="titre-mis-de-cote">${autres.map(ligne)}</ul>`}
     ${effacer && html`<${Confirmation} titre=${`Effacer « ${effacer.libelle} » ?`}
       texte=${effacer.surCarte ? 'Aucun relevé ne s\'en sert. Il quitte la carte et la loupe.' : 'Aucun relevé ne s\'en sert.'}
       action="Effacer" surAnnuler=${() => setEffacer(null)} surConfirmer=${confirmer} />`}
@@ -140,7 +140,7 @@ export function ReglagesEmotions() {
     <p class="aide-carte">Le sens de chaque mot, tel que la carte de l'émotion du moment l'affiche. Touche un mot pour l'écrire à ta façon.</p>
     ${SECTIONS.map((f) => html`<section class="famille-definitions" aria-labelledby=${`titre-${f.cle}`}>
       <h2 class=${`libelle-section titre-famille-definitions ${f.classe}`} id=${`titre-${f.cle}`}><span class="point-famille" aria-hidden="true"></span>${f.libelle}</h2>
-      <ul class="liste carte carte-groupe">
+      <ul class="liste carte groupe">
         ${f.mots.map((m) => {
           const corrigee = estCorrigee(m.id, corrections);
           return html`<li class="ligne-definition" key=${m.id}>

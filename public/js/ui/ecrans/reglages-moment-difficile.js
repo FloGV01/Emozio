@@ -43,7 +43,7 @@ export function ReglagesMomentDifficile() {
   return html`<main class="ecran fiche reglages-moment-difficile">
     <${Entete} titre="Moment difficile" retour=${retour} />
     <h2 class="libelle-section">Respiration</h2>
-    <ul class="liste carte carte-groupe">
+    <ul class="liste carte groupe">
       <li class="reglage-respiration">
         <span class="libelle-carte">Durée</span>
         <${Segmente} etiquette="Durée" classe="large" options=${OPTIONS_DUREE} valeur=${respiration.duree} surChoix=${changer('duree')} sansVide=${true} />
@@ -71,7 +71,7 @@ export function ReglagesMomentDifficile() {
     ? 'Le signal vaut aussi pour les exercices courts de Moment difficile, et la voix pour eux seuls. « Réveil la nuit » reste sans signal : seule la voix peut y parler.'
     : 'Le signal vaut aussi pour les exercices courts de Moment difficile, sauf « Réveil la nuit ».')}</p>
     <h2 class="libelle-section">Une chose à la fois</h2>
-    <ul class="liste carte carte-groupe">
+    <ul class="liste carte groupe">
       ${RUBRIQUES_PLAN.map(([cle, titre]) => html`<li>
         <div class="ligne-interrupteur">
           <span class="ligne-libelle">${titre}</span>

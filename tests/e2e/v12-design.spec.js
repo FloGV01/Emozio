@@ -382,6 +382,7 @@ test('v12 (4/9) · aucune couleur de rubrique sur Aujourd\'hui : hors des zones 
 // côté jusqu'à 40 px (au-delà, « Télétravail », d'un seul mot, déborde déjà en v11).
 test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et 375, aujourd\'hui et deux jours passés), le grand titre plafonné à 48 px ; l\'en-tête, la bande et « Congé / repos » choisie (sans coche depuis la v13) ne débordent pas de côté ; ‹ et › restent ensemble à droite ; les actions de la bande gardent 44 de large', async ({ page }) => {
   const titre = page.getByRole('heading', { level: 1 });
+  const congeLignes = new Set();
   for (const [jour, nom] of [[null, 'Aujourd\'hui, Jeudi 15 octobre'], ['2026-10-14', 'Mercredi 14 octobre'], ['2026-09-30', 'Mercredi 30 septembre']]) {
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; document.body.style.fontSize = ''; });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -417,10 +418,17 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
           verifier(sous, sous.closest('.carte-champ').getBoundingClientRect());
           const coche = conge.querySelector('.coche');
           const rayon = [Number.parseFloat(getComputedStyle(conge).borderTopLeftRadius), conge.getBoundingClientRect().height];
+          // v13 (plan, tâche 4) : ses lignes de texte, et si l'une sort de la pilule en hauteur.
+          const plage = document.createRange();
+          plage.selectNodeContents(conge.querySelector('.libelle-choix') || conge);
+          const boite = conge.getBoundingClientRect();
+          const lignesConge = [...plage.getClientRects()].filter((q) => q.width > 0);
+          const conge2 = { lignes: new Set(lignesConge.map((q) => Math.round(q.top))).size, haut: Math.round(boite.height),
+            dedans: lignesConge.every((q) => q.top >= boite.top - 0.5 && q.bottom <= boite.bottom + 0.5) };
           const [prec, suiv] = [...document.querySelectorAll('.nav-jour')].map((b) => b.getBoundingClientRect());
           const ligne = document.querySelector('.ligne-jour').getBoundingClientRect();
           return { fautes, grand: Number.parseFloat(getComputedStyle(document.querySelector('.grand-titre')).fontSize),
-            coche: Boolean(coche) && getComputedStyle(coche).display !== 'none', rayon,
+            coche: Boolean(coche) && getComputedStyle(coche).display !== 'none', rayon, conge2,
             navs: { rangee: Math.abs(prec.top - suiv.top) < 0.5, ordre: suiv.left >= prec.right - 0.5, bord: Math.abs(suiv.right - ligne.right) < 0.5 },
             actions: [...document.querySelectorAll('.actions-flottantes > a')].map((a) => [a.getAttribute('aria-label') || a.textContent.trim(),
               Math.round(a.getBoundingClientRect().width), Math.round(a.getBoundingClientRect().height)]),
@@ -434,6 +442,12 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
         // 40 px, et coupe l'« é » et le « s » à 47 et à 53 px, un défaut accepté (docs/decisions.md, v12.1.0). Le texte ne sort
         // pas de la boîte de la pastille, ni la pastille de sa rubrique (fautes, plus haut).
         expect(m.rayon[0], `${quoi} : le rayon de « Congé / repos » (${m.rayon[1]} de haut)`).toBe(999);
+        // v13 (plan, tâche 4) : « Congé / repos » tient dans une pilule de 44 au moins, sur une ligne ou sur deux (dès que le texte
+        // grandit), ses lignes dedans, de haut en bas.
+        expect(m.conge2.haut, `${quoi} : « Congé / repos », ${m.conge2.lignes} ligne(s)`).toBeGreaterThanOrEqual(44);
+        expect(m.conge2.lignes, `${quoi} : « Congé / repos » sur une ou deux lignes`).toBeLessThanOrEqual(2);
+        expect(m.conge2.dedans, `${quoi} : les lignes de « Congé / repos » dans sa pilule`).toBe(true);
+        congeLignes.add(m.conge2.lignes);
         expect(m.navs, `${quoi} : ‹ et › ensemble, à droite`).toEqual({ rangee: true, ordre: true, bord: true });
         // Un jour passé n'a pas d'Émotion : « Moment difficile » et « + Épisode ».
         expect(m.actions.length, quoi).toBe(jour ? 2 : 3);
@@ -444,6 +458,9 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
       }
     }
   }
+  // Le cas que le plan nomme, vu au moins une fois : « Congé / repos » sur deux lignes (à 375, dès le texte par défaut, dans sa
+  // colonne de la grille du Lieu ; à 390, il y tient encore sur une ligne), dans sa pilule de 44 au moins.
+  expect([...congeLignes].sort(), '« Congé / repos » : ses nombres de lignes').toContain(2);
 });
 
 
@@ -481,7 +498,8 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête sans bandeau dans les marges de la
       // hauteur d'une ligne de la relecture finale au 16/11 ; plus bas, la capsule sur deux lignes).
       capsule: [s(sur).backgroundColor, s(sur).borderTopLeftRadius, s(sur).paddingTop, s(sur).paddingLeft,
         (parseFloat(s(sur).letterSpacing) / parseFloat(s(sur).fontSize)).toFixed(3)],
-      grand: [Math.round(parseFloat(s(grand).fontSize) * 100) / 100, Math.round(parseFloat(s(grand).lineHeight) * 100) / 100, s(grand).fontWeight],
+      grand: [Math.round(parseFloat(s(grand).fontSize) * 100) / 100, Math.round(parseFloat(s(grand).lineHeight) * 100) / 100, s(grand).fontWeight,
+        (parseFloat(s(grand).letterSpacing) / parseFloat(s(grand).fontSize)).toFixed(3)],
       rubriques, premiere: document.querySelector('.entete-jour + .carte-champ') === document.querySelector('.aujourdhui .carte-champ'),
       carte: s(document.querySelector('.replis.carte')).borderTopLeftRadius,
       bande: [...document.querySelectorAll('.actions-flottantes > a')].map((a) => s(a).borderTopLeftRadius),
@@ -510,8 +528,9 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête sans bandeau dans les marges de la
       if (bandeauMaj) expect(m.sousBarre, quoi).toBe(m.sousBandeau + 44);
       expect(m.paddingHaut, quoi).toBe('12px');
       expect(m.capsule, quoi).toEqual([rgb(t.surface), '999px', '5px', '12px', '0.030']);
-      // 2,35 rem et 2,75 rem de 17 px : 40 / 47 (le grand titre de 3a ; 34 / 41 en v12).
-      expect(m.grand, quoi).toEqual([39.95, 46.75, '700']);
+      // 2,35 rem de 17 px : 40 (le grand titre de 3a ; 34 en v12). v13 (spec §2.1 i, tâche 4) : l'interligne serré de la maquette,
+      // 1,05 de la taille (42 ; 47 en v12.1, 2,75 rem), et l'interlettrage de −0,022 em (+0,01 em en v12.1).
+      expect(m.grand, quoi).toEqual([39.95, 41.95, '700', '-0.022']);
       // Les rubriques : à plat, rien sur les côtés (de la marge de 16 au bord droit moins 16), un filet au-dessus sauf la première.
       expect(m.rubriques.length, quoi).toBeGreaterThan(4);
       for (const [i, x] of m.rubriques.entries()) {

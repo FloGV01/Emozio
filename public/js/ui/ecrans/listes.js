@@ -17,7 +17,7 @@ export function IndexListes() {
     <${Entete} titre="Listes" retour=${() => { location.hash = '#/reglages'; }} />
     ${GROUPES_LISTES.map(({ ecran, listes }, i) => html`
       <h2 id=${`groupe-listes-${i}`} class="libelle-section">${ecran}</h2>
-      <ul class="liste carte carte-groupe" aria-labelledby=${`groupe-listes-${i}`}>${listes.map((nom) => html`<li><a class="ligne-carte" href=${`#/reglages/listes/${nom}`}>
+      <ul class="liste carte groupe" aria-labelledby=${`groupe-listes-${i}`}>${listes.map((nom) => html`<li><a class="ligne-carte" href=${`#/reglages/listes/${nom}`}>
         <span class="ligne-libelle">${LISTES[nom].libelle}</span>${Icones.chevron({ trait: 2 })}</a></li>`)}</ul>`)}
   </main>`;
 }
@@ -72,7 +72,7 @@ export function EcranListe({ liste }) {
   return html`<main class="ecran listes">
     <${Entete} titre=${def.libelle} retour=${() => { location.hash = '#/reglages/listes'; }} />
     ${def.sensFixe && html`<p class="aide-carte">Cette liste se renomme seulement.</p>`}
-    <ul class="liste carte carte-groupe">${actifs.map((it, i) => html`<${Element} key=${it.id} it=${it} premier=${i === 0} dernier=${i === actifs.length - 1}
+    <ul class="liste carte groupe">${actifs.map((it, i) => html`<${Element} key=${it.id} it=${it} premier=${i === 0} dernier=${i === actifs.length - 1}
       sensFixe=${def.sensFixe} surMonter=${() => deplacer(i, -1)} surDescendre=${() => deplacer(i, 1)} />`)}</ul>
     ${!def.sensFixe && html`<div class="ajout-element">
       <input ref=${nouveau} class="champ-ligne" aria-label="Nouvel élément" placeholder="Nouvel élément" enterkeyhint="done"
@@ -81,6 +81,6 @@ export function EcranListe({ liste }) {
     </div>`}
     ${archives.length > 0 && html`<h2 class="libelle-section">Archivés</h2>
       <p class="aide-carte">Ils ne sont plus proposés, mais restent lisibles dans l'historique.</p>
-      <ul class="liste carte carte-groupe">${archives.map((it) => html`<${Element} key=${it.id} it=${it} sensFixe=${false} />`)}</ul>`}
+      <ul class="liste carte groupe">${archives.map((it) => html`<${Element} key=${it.id} it=${it} sensFixe=${false} />`)}</ul>`}
   </main>`;
 }

@@ -24,7 +24,7 @@ export function ApresCoupListe() {
     ${episodes.length === 0
       ? html`<p class="texte-secondaire">Aucun épisode récent.</p>`
       : html`<p class="texte-secondaire">Un épisode pour y revenir à froid, quand tu veux.</p>
-        <ul class="liste carte carte-groupe">${episodes.map((e) => html`<li key=${e.id}>
+        <ul class="liste carte groupe">${episodes.map((e) => html`<li key=${e.id}>
           <a class="ligne-carte ligne-apres-coup" href=${versHash('apres-coup', { id: e.id })}>
             <span class="ligne-libelle">${ligneEpisodeRecent(e, carte)}</span>${Icones.chevron({ trait: 2 })}
           </a></li>`)}</ul>`}
