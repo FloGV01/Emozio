@@ -10,6 +10,7 @@ import { survivreAuCycle } from './plateforme/cycle.js';
 import { estLocal } from './plateforme/mode.js';
 import { repo } from './donnees.js';
 import { connexionDisponible, prendreRetour, lireAttente, oublierAttente, issueRetour } from './plateforme/spotify.js';
+import { brancherAppui } from './ui/appui.js';
 
 // Le retour de Spotify (v11, spec §8.3), tout en haut : ?code=, ?state= et ?error= sont lus et retirés de l'adresse avant le
 // guide d'installation et avant le retour sur Aujourd'hui. Hors de l'app installée, un code s'affiche, à copier (page du
@@ -70,4 +71,6 @@ if (estLocal(location)) window.__carnet = { repo, etatApp };
 // Le texte d'attente « Emozio » du HTML est retiré : Preact ne le remplace pas de lui-même.
 const racine = document.getElementById('app');
 racine.textContent = '';
+// v13 (spec §3.5) : le retour à l'appui, un seul jeu d'écouteurs pour toute l'app (ui/appui.js).
+brancherAppui(racine);
 render(html`<${App} guide=${guide} codeSpotify=${pageCode ? retourSpotify.code : null} />`, racine);

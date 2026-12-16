@@ -860,12 +860,30 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .ligne-plan > .btn-lien { font-size: var(--t-sous); }
 .ligne-plan > .btn-lien svg { width: 16px; height: 16px; }
 .separateur-plan { color: var(--text-2); font-size: var(--t-sous); }
-.voile-feuille { align-items: end; place-items: end center; padding: 0; }
+/* v13 (spec §3.5 ; feuille.js) : la feuille s'ouvre au ressort et se tire au doigt. Le voile assombri est une couche à part
+   (.voile-fond, --scrim comme la maquette), qui s'éclaircit à mesure qu'elle descend. Pendant sa sortie (data-sortie), la
+   feuille est inerte et le voile garde les touchers : ceux qui tombent sur la feuille encore visible lui reviennent aussi, et
+   rien ne traverse jusqu'à l'écran dessous (un voile sans pointeur laissait « Terminer » de la fiche cachée recevoir un
+   toucher sur le bas de la feuille ; relecture de la tâche 3). La poignée (38 × 5, --text-2 à 45 %, comme la maquette) et
+   la tête prennent le geste entier (touch-action: none) ; toute la feuille aussi quand son contenu ne défile pas
+   (data-fixe). La poignée est posée dans le padding du haut de la feuille, sa zone de prise (72 × 18) aussi : la mise en
+   page ne bouge pas. */
+.voile-feuille { align-items: end; place-items: end center; padding: 0; background: none; }
+.voile-fond { position: absolute; inset: 0; background: var(--scrim); }
 .feuille {
+  position: relative;
   width: 100%; max-width: 34rem; max-height: 85dvh; overflow-y: auto; background: var(--surface);
   border-radius: var(--r-feuille) var(--r-feuille) 0 0; padding: 18px var(--marge) calc(20px + var(--zone-bas));
   display: flex; flex-direction: column; gap: 12px;
+  /* Tirée vers le haut (l'élastique), elle ne laisse aucun trou sous elle : son fond se prolonge jusqu'en bas de l'écran.
+     Des ombres pleines de sa couleur, de 90 en 90 px jusqu'à 540 px (l'élastique monte moins que 0,55 fois le doigt) ; une
+     ombre ne fait ni défiler ni bouger la mise en page. Au repos, elles sont sous le bas de l'écran. */
+  box-shadow: 0 90px 0 var(--surface), 0 180px 0 var(--surface), 0 270px 0 var(--surface), 0 360px 0 var(--surface),
+    0 450px 0 var(--surface), 0 540px 0 var(--surface);
 }
+.feuille[data-fixe], .feuille-tete { touch-action: none; }
+.poignee { position: absolute; top: 0; left: 50%; width: 72px; height: 18px; margin-left: -36px; touch-action: none; }
+.poignee::before { content: ""; position: absolute; left: 17px; top: 6px; width: 38px; height: 5px; border-radius: 3px; background: var(--text-2); opacity: .45; }
 .feuille-tete { display: flex; align-items: center; justify-content: space-between; }
 .feuille-tete .fermer { font-weight: 600; }
 .feuille-tete .fermer svg { width: 18px; height: 18px; }
@@ -905,7 +923,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
    « Arrêter », sans contour, ne serait plus qu'un mot sur la carte (relecture de la tâche 3).
    v13 (spec §2.1 a et b) : ces écrans sont gelés aux couleurs de la v12.1. La base y est redéclarée sur les --moment-* de la
    v12.1 (tokens.css, en valeurs), l'aplat à l'encre n'a pas d'anneau, le focus reste à l'encre, et un choix fait y garde sa
-   coche (coche.js, ci-dessous). */
+   coche (coche.js, ci-dessous). Le voile de « Supprimer ce relevé ? » (une confirmation, rendue dans ces écrans) garde celui
+   de la v12.1, le même dans les deux thèmes, et non le --scrim de la palette A (relecture de la tâche 3). */
 .moment-plein {
   --bg: var(--moment-fond); --surface: var(--moment-surface); --surface-2: var(--moment-surface-2);
   --text: var(--moment-texte); --text-2: var(--moment-texte-2); --line: var(--moment-ligne);
@@ -913,6 +932,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
   --action: var(--moment-plein); --action-on: var(--moment-plein-on);
   --fond-choix: var(--surface); --contour: transparent;
   --anneau-choix: transparent; --focus: var(--moment-focus);
+  --scrim: rgba(10, 9, 8, .38);
 }
 /* La coche d'un choix fait (coche.js), devant son libellé, sur ces écrans seulement (v13 : ailleurs, un choix fait n'en a
    plus). Une pastille souple non choisie garde la place de la coche dans ses marges, moitié de chaque côté (--demi-coche =

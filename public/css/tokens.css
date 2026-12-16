@@ -229,11 +229,18 @@
      (contre-relecture de la v11). */
   --zone-haut-ecran: var(--zone-haut);
 
-  /* Durées : 200 ms au plus, supprimées avec « Réduire les animations » */
+  /* Durées : les fondus et les glissements en CSS, 200 ms au plus, supprimés avec « Réduire les animations ». v13 (spec
+     §3.5) : les ressorts (le pouce, la feuille) sont calculés et joués par le code (ui/ressort.js, ui/animer.js), de 350 à
+     610 ms, et le retour à l'appui (ui/appui.js) revient en 450 ms ; aucun avec « Réduire les animations » (la feuille y
+     arrive et part en fondu court, 200 ms, l'opacité seule). L'appui : une échelle de 0,955, 90 ms pour s'enfoncer, 450 ms
+     pour revenir, sur la courbe d'un ressort sans rebond. */
   --duree: 150ms;
   --duree-anim: 200ms;
   --duree-glisse: 180ms;
   --delai-avance: 250ms;
+  --appui-echelle: .955;
+  --appui-entree: 90ms ease-out;
+  --appui-sortie: 450ms cubic-bezier(.2, .9, .25, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {

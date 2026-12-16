@@ -30,25 +30,29 @@ test.beforeEach(async ({ page }) => {
   await viderBase(page);
 });
 
-// Chaque bouton d'un groupe, une fois ses fondus finis : son état, ses icônes, son style.
+// Chaque bouton d'un groupe, une fois ses fondus finis : son état, ses icônes, son style. `rail` (v13, tâche 3) : le groupe est
+// un segmenté en rail sur une ligne (le rail porte le fond et le contour, le pouce glisse dessous).
 const choixDe = (loc) => loc.evaluate(async (g) => {
   await Promise.all(g.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+  const rail = g.classList.contains('rail-segmente') && !g.hasAttribute('data-sans-pouce');
   return [...g.querySelectorAll('button[aria-pressed]')].map((b) => {
     const s = getComputedStyle(b);
     return { nom: b.textContent.trim(), presse: b.getAttribute('aria-pressed'), icones: b.querySelectorAll('svg').length,
-      fond: s.backgroundColor, texte: s.color, contour: s.boxShadow, graisse: Number(s.fontWeight) };
+      fond: s.backgroundColor, texte: s.color, contour: s.boxShadow, graisse: Number(s.fontWeight), rail };
   });
 });
 // Le choix fait d'un groupe : l'aplat d'accent au texte --sur-accent, l'anneau, 600 au moins, aucune icône ; les autres : le
-// fond --surface et le contour, sans icône non plus.
-function verifierGroupe(choix, t, quoi, { fond = rgb(t.accent), texte = rgb(t['sur-accent']) } = {}) {
+// fond --surface et le contour, sans icône non plus. Dans un rail (tâche 3), les autres ne peignent rien : le rail porte le
+// fond --surface et le contour (vérifiés par le test du pouce).
+function verifierGroupe(choix, t, quoi, { fond = rgb(t.accent), texte = rgb(t['sur-accent']), rail = choix.some((b) => b.rail) } = {}) {
   const fait = choix.filter((b) => b.presse === 'true');
   expect(fait.length, `${quoi} : un choix fait`).toBe(1);
   const [b] = fait;
   expect([b.fond, b.texte, b.contour, b.icones], `${quoi} : ${b.nom}`).toEqual([fond, texte, anneau(t['anneau-choix']), 0]);
   expect(b.graisse, `${quoi} : ${b.nom}, graisse`).toBeGreaterThanOrEqual(600);
   for (const x of choix.filter((y) => y.presse === 'false')) {
-    expect([x.fond, x.contour, x.icones, x.graisse], `${quoi} : ${x.nom}, non fait`).toEqual([rgb(t.surface), contourDe(t), 0, 400]);
+    expect([x.fond, x.contour, x.icones, x.graisse], `${quoi} : ${x.nom}, non fait`)
+      .toEqual(rail ? ['rgba(0, 0, 0, 0)', 'none', 0, 400] : [rgb(t.surface), contourDe(t), 0, 400]);
   }
 }
 
@@ -201,6 +205,21 @@ test('v13 · les écrans de l\'émotion gardent les couleurs de la v12.1, en cla
     const autre = faisais(vue).locator('button[aria-pressed="false"]').first();
     expect(await couleurs(autre), `${schema} · une activité non faite`).toEqual([rgb(schema === 'light' ? v.surface : v['moment-choix']), rgb(v.text)]);
     expect((await peintes(page, '.moment-plein')).filter((c) => paletteA(t).includes(c)), `${schema} · écran 3`).toEqual([]);
+    await vue.getByRole('button', { name: 'Terminer', exact: true }).click();
+    await expect(vue).toHaveCount(0);
+
+    // Le même relevé, rouvert depuis Ma journée : la confirmation « Supprimer ce relevé ? » garde le voile de la v12.1, le
+    // même en clair et en sombre, et non le --scrim de la palette A (relecture de la tâche 3 : sapin à 34 % en clair, noir à
+    // 55 % en sombre).
+    await page.locator('.liste-evenements a.releve').first().click();
+    await vue.locator('.supprimer-releve').click();
+    const boite = page.getByRole('alertdialog', { name: 'Supprimer ce relevé ?', exact: true });
+    await expect(boite).toBeVisible();
+    expect((await couleurs(page.locator('.moment-plein .voile')))[0], `${schema} · voile de « Supprimer ce relevé ? »`)
+      .toBe('rgba(10, 9, 8, 0.38)');
+    expect((await peintes(page, '.moment-plein')).filter((c) => paletteA(t).includes(c)), `${schema} · « Supprimer ce relevé ? »`).toEqual([]);
+    await boite.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(boite).toHaveCount(0);
     await vue.getByRole('button', { name: 'Terminer', exact: true }).click();
     await expect(vue).toHaveCount(0);
 
@@ -564,4 +583,668 @@ test('v13 · le message du bas se pose 8 au-dessus de la réserve : au-dessus du
       await expect(toast).toHaveCount(0);
     }
   }
+});
+
+// ---------- Tâche 3 (spec §3.5) : le ressort, le pouce glissant, la feuille tirée au doigt, le retour à l'appui ----------
+
+// La translation verticale calculée d'un élément (0 sans transformation).
+const translationY = (loc) => loc.evaluate((e) => { const m = new DOMMatrixReadOnly(getComputedStyle(e).transform); return m.m42; });
+// Les animations en cours d'un élément (et de ses enfants), leur fin attendue.
+// Jusqu'au calme : un ressort relancé en route (la feuille dont le contenu arrive pendant qu'elle s'ouvre) remplace le précédent.
+const finirAnimations = (loc) => loc.evaluate(async (e) => {
+  for (let tour = 0; tour < 20; tour++) {
+    const enCours = e.getAnimations({ subtree: true });
+    if (!enCours.length) return;
+    await Promise.all(enCours.map((a) => a.finished.catch(() => {})));
+    await new Promise((ok) => requestAnimationFrame(ok));
+  }
+});
+// Un doigt (pointerType touch, comme sur l'iPhone) posé sur la poignée de la feuille, puis déplacé de dy, en suivant `pas` :
+// [[dy, attente en ms avant ce déplacement], …], puis levé après `tenir` ms. Les attentes sont réelles (l'heure d'un événement,
+// e.timeStamp, n'est pas celle de l'horloge du test) ; setPointerCapture lève sur un pointeur simulé, la feuille le garde.
+async function tirer(page, pas, { tenir = 0, lever = true } = {}) {
+  const poignee = page.locator('.feuille .poignee');
+  const [x, y] = await poignee.evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    p.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy, bubbles: true }));
+    return [cx, cy];
+  });
+  // Un geste vif d'un seul tenant, dans la page (les allers-retours du test le ralentiraient) ; un geste lent, pas à pas.
+  if (pas.every(([, ms]) => ms <= 20)) {
+    await poignee.evaluate(async (p, [cx, cy, etapes, finir]) => {
+      // L'heure d'un événement (celle de e.timeStamp), que l'horloge du test ne fige pas.
+      const maintenant = () => new Event('heure').timeStamp;
+      const attendre = async (ms) => { const fin = maintenant() + ms; while (maintenant() < fin) await new Promise((ok) => queueMicrotask(ok)); };
+      let dy = 0;
+      for (const [d, ms] of etapes) {
+        await attendre(ms);
+        dy = d;
+        p.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: cy + dy, bubbles: true }));
+      }
+      if (finir) p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: cy + dy, bubbles: true }));
+    }, [x, y, pas, lever && !tenir]);
+    if (!lever || !tenir) return;
+  } else {
+    for (const [dy, ms] of pas) {
+      await page.waitForTimeout(ms);
+      await poignee.evaluate((p, [cx, cy]) => p.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: cy, bubbles: true })), [x, y + dy]);
+    }
+    if (!lever) return;
+  }
+  await page.waitForTimeout(tenir);
+  const dernier = pas.length ? pas[pas.length - 1][0] : 0;
+  await poignee.evaluate((p, [cx, cy]) => p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: cy, bubbles: true })), [x, y + dernier]);
+}
+
+// La feuille « Mon plan », ouverte depuis un épisode, avec un plan assez long pour qu'elle ait de la hauteur.
+async function ouvrirPlan(page) {
+  await page.evaluate(() => window.__carnet.repo.meta.ecrire('monPlan', {
+    premiersSignes: 'les épaules qui montent', quandCaMonte: 'je sors marcher', siSurcharge: 'je coupe le son', pourRecuperer: 'un thé, la fenêtre',
+  }));
+  const id = await page.evaluate(async () => (await window.__carnet.repo.episodes.creer({ date: '2026-10-15', heure: '18:42', emotion: 'emotion:colere', intensite: 7 })).id);
+  await aller(page, `#/episode/${id}`);
+  const fiche = page.getByRole('dialog', { name: 'Épisode' });
+  await expect(fiche.getByRole('heading', { name: 'Récapitulatif' })).toBeVisible();
+  const bouton = fiche.locator('.ligne-plan').getByRole('button', { name: 'Mon plan' });
+  await bouton.click();
+  const feuille = page.getByRole('dialog', { name: 'Mon plan' });
+  await expect(feuille).toContainText('je sors marcher');
+  await finirAnimations(feuille);
+  return { feuille, bouton };
+}
+
+test('v13 · la feuille s\'ouvre au ressort et se tire au doigt : 1:1 vers le bas, tirée lentement puis tenue elle reste, d\'un coup sec elle se ferme et le focus revient ; vers le haut, l\'élastique puis le retour', async ({ page }) => {
+  const { feuille, bouton } = await ouvrirPlan(page);
+  await expect(feuille.locator('.poignee')).toHaveCount(1);
+  expect(await translationY(feuille)).toBe(0);
+  const hauteur = await feuille.evaluate((f) => f.offsetHeight);
+  expect(hauteur, 'une feuille assez haute pour le geste lent').toBeGreaterThan(200);
+
+  // Tirée lentement de 90 px (10 px toutes les 40 ms), le doigt suit 1:1 (la prise respectée), puis tenue 300 ms et levée :
+  // la vitesse au lâcher est nulle, 90 px n'est pas la moitié de la feuille, elle revient en place et reste ouverte.
+  await tirer(page, Array.from({ length: 9 }, (_, i) => [(i + 1) * 10, 40]), { lever: false });
+  expect(await translationY(feuille)).toBe(90);
+  const voile = page.locator('.voile-feuille .voile-fond');
+  expect(Number(await voile.evaluate((v) => getComputedStyle(v).opacity))).toBeCloseTo(1 - 90 / (hauteur + 16), 1);
+  await page.waitForTimeout(300);
+  await page.locator('.feuille .poignee').evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true }));
+  });
+  await finirAnimations(feuille);
+  expect(await translationY(feuille)).toBe(0);
+  await expect(feuille).toBeVisible();
+
+  // Vers le haut : l'élastique (moins loin que le doigt, jamais au-delà), puis le retour à 0 au lâcher.
+  await tirer(page, Array.from({ length: 6 }, (_, i) => [-(i + 1) * 20, 30]), { lever: false });
+  const haut = await translationY(feuille);
+  expect(haut).toBeLessThan(-20);
+  expect(haut).toBeGreaterThan(-120 * 0.6);
+  // Montée, elle ne laisse aucun trou sous elle : son fond se prolonge jusqu'en bas de l'écran (des ombres pleines de sa
+  // couleur, sans flou, posées l'une sous l'autre sans jour entre elles, jusqu'à 540 px, plus que l'élastique ne monte).
+  const prolongement = await feuille.evaluate((f) => {
+    const s = getComputedStyle(f);
+    const ombres = s.boxShadow.split(/,\s*(?![^(]*\))/).map((o) => {
+      const couleur = o.match(/rgba?\([^)]*\)/)?.[0];
+      const [x, y, flou, etendue] = o.replace(/rgba?\([^)]*\)/, '').trim().split(/\s+/).map(parseFloat);
+      return { couleur, x, y, flou, etendue: etendue || 0 };
+    });
+    return { fond: s.backgroundColor, ombres, hauteur: f.offsetHeight };
+  });
+  const decalages = prolongement.ombres.map((o) => o.y).sort((a, b) => a - b);
+  for (const o of prolongement.ombres) expect([o.couleur, o.x, o.flou, o.etendue]).toEqual([prolongement.fond, 0, 0, 0]);
+  expect(decalages[decalages.length - 1]).toBeGreaterThanOrEqual(540);
+  decalages.forEach((y, i) => expect(y - (decalages[i - 1] ?? 0), `sans jour (feuille de ${prolongement.hauteur} px)`).toBeLessThanOrEqual(prolongement.hauteur));
+  await page.waitForTimeout(150);
+  await page.locator('.feuille .poignee').evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 - 120, bubbles: true }));
+  });
+  await finirAnimations(feuille);
+  expect(await translationY(feuille)).toBe(0);
+  await expect(feuille).toBeVisible();
+
+  // Un coup sec de 60 px (en une trentaine de ms) : l'élan projeté passe la moitié, elle se ferme ; le focus revient à « Mon plan ».
+  await tirer(page, [[20, 10], [40, 10], [60, 10]]);
+  await expect(feuille).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+
+  // Rattrapée en route : pendant qu'elle s'ouvre, un doigt posé sur la poignée l'arrête là où elle est à l'écran (sans saut), et
+  // elle suit le doigt de là, 1:1.
+  const prise = await bouton.evaluate(async (b) => {
+    b.click();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const f = document.querySelector('.feuille');
+    const p = f.querySelector('.poignee');
+    const y = () => new DOMMatrixReadOnly(getComputedStyle(f).transform).m42;
+    const avant = y();
+    const r = p.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    const evenement = (type, dy) => p.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy + dy, bubbles: true }));
+    evenement('pointerdown', 0);
+    const [apres, animations] = [y(), f.getAnimations().length];
+    evenement('pointermove', 10);
+    const suivi = y();
+    // Le doigt remonte jusqu'à 20 px du haut de sa course, pour la laisser revenir au lâcher.
+    evenement('pointermove', 20 - apres);
+    return { avant, apres, animations, suivi, fin: y() };
+  });
+  expect(prise.avant, 'en route').toBeGreaterThan(30);
+  expect(Math.abs(prise.apres - prise.avant), 'arrêtée là où elle est').toBeLessThan(1);
+  expect(prise.animations).toBe(0);
+  expect(prise.suivi - prise.apres).toBeCloseTo(10, 3);
+  expect(prise.fin).toBeCloseTo(20, 3);
+  await page.waitForTimeout(150);
+  await page.locator('.feuille .poignee').evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true }));
+  });
+  await finirAnimations(feuille);
+  expect(await translationY(feuille)).toBe(0);
+  await expect(feuille).toBeVisible();
+
+  // Un doigt qui ne tire pas (posé pendant l'ouverture, puis parti de côté et levé) : elle reprend sa course et reste ouverte,
+  // même rattrapée tout en bas.
+  await page.keyboard.press('Escape');
+  await expect(feuille).toHaveCount(0);
+  const basse = await bouton.evaluate(async (b) => {
+    b.click();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const f = document.querySelector('.feuille');
+    // Rattrapée à 20 ms de son départ, tout en bas : le moment ne dépend pas de la charge de la machine (mesuré : sans cela,
+    // deux images d'attente l'avaient déjà laissée monter aux deux tiers sous une batterie de tests).
+    for (const a of f.closest('.voile-feuille').getAnimations({ subtree: true })) a.currentTime = 20;
+    const r = f.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + Math.min(r.height / 2, 40)];
+    const y = new DOMMatrixReadOnly(getComputedStyle(f).transform).m42;
+    f.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy, bubbles: true }));
+    f.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx + 80, clientY: cy + 4, bubbles: true }));
+    f.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx + 150, clientY: cy + 4, bubbles: true }));
+    return { y, hauteur: f.offsetHeight };
+  });
+  expect(basse.y, 'rattrapée au-delà de la moitié').toBeGreaterThan(basse.hauteur / 2);
+  await finirAnimations(feuille);
+  expect(await translationY(feuille)).toBe(0);
+  await expect(feuille).toBeVisible();
+});
+
+// Mon plan est lu dans la base après l'ouverture : la feuille s'ouvre courte (sa tête), puis grandit en route. Mesuré avant
+// le correctif : partie pour 98 px de course, elle prenait d'un coup 224 px de haut, son haut bondissait de 200 px en une image.
+test('v13 · la feuille dont le contenu arrive pendant qu\'elle s\'ouvre (Mon plan, lu dans la base) monte d\'un seul mouvement : partie de sous l\'écran, son haut ne bondit jamais ; tenue au doigt, elle ne bouge pas, et lâchée, elle s\'ouvre', async ({ page }) => {
+  await page.evaluate(() => window.__carnet.repo.meta.ecrire('monPlan', {
+    premiersSignes: 'les épaules qui montent', quandCaMonte: 'je sors marcher', siSurcharge: 'je coupe le son', pourRecuperer: 'un thé, la fenêtre',
+  }));
+  const id = await page.evaluate(async () => (await window.__carnet.repo.episodes.creer({ date: '2026-10-15', heure: '18:42', emotion: 'emotion:colere', intensite: 7 })).id);
+  await aller(page, `#/episode/${id}`);
+  const fiche = page.getByRole('dialog', { name: 'Épisode' });
+  await expect(fiche.getByRole('heading', { name: 'Récapitulatif' })).toBeVisible();
+  const bouton = fiche.locator('.ligne-plan').getByRole('button', { name: 'Mon plan' });
+  const { releves, ecran } = await bouton.evaluate(async (b) => {
+    // Le plan arrive 120 ms après la demande (la base, sous charge) : toujours en route, quelle que soit la machine.
+    const meta = window.__carnet.repo.meta;
+    const lire = meta.lire;
+    meta.lire = async (cle) => { const v = await lire.call(meta, cle); if (cle === 'monPlan') await new Promise((ok) => setTimeout(ok, 120)); return v; };
+    b.click();
+    const mesures = [];
+    const debut = performance.now();
+    while (performance.now() - debut < 1000) {
+      // L'heure de l'image (celle des animations), pas celle où la mesure se fait : un rappel en retard fausserait la vitesse.
+      const t = await new Promise((ok) => requestAnimationFrame(ok));
+      const f = document.querySelector('.feuille');
+      if (f) mesures.push({ t, haut: f.getBoundingClientRect().top, hauteur: f.offsetHeight });
+    }
+    meta.lire = lire;
+    return { releves: mesures, ecran: innerHeight };
+  });
+  expect(releves.length).toBeGreaterThan(10);
+  // Le contenu est bien arrivé en route : la feuille a grandi pendant son ouverture.
+  expect(releves[releves.length - 1].hauteur).toBeGreaterThan(releves[0].hauteur + 100);
+  expect(releves[releves.length - 1].haut).toBeCloseTo(ecran - releves[releves.length - 1].hauteur, 0);
+  // Partie de sous l'écran : à la première image, on n'en voit presque rien.
+  expect(releves[0].haut).toBeGreaterThan(ecran - 40);
+  // Son haut ne fait que monter, jamais d'un bond : moins de 3 px par ms (le ressort d'ouverture, au plus vite : 1,8). Mesuré :
+  // WebKit fige parfois quelques images un ressort relancé (son animation pas encore prête), puis le rattrape (66 px après
+  // 59 ms figées) ; la vitesse se compte donc depuis l'image où la position affichée a bougé pour la dernière fois.
+  let depuis = releves[0].t;
+  for (let i = 1; i < releves.length; i++) {
+    const [a, b] = [releves[i - 1], releves[i]];
+    expect(b.haut, `image ${i} : jamais ne redescend`).toBeLessThanOrEqual(a.haut + 0.5);
+    if (b.haut === a.haut) continue;
+    expect((a.haut - b.haut) / (b.t - depuis), `image ${i} : de ${a.haut} à ${b.haut} en ${b.t - depuis} ms`).toBeLessThan(3);
+    depuis = b.t;
+  }
+
+  // Tenue au doigt quand le contenu arrive : elle ne bouge pas sous le doigt ; lâchée sans élan, elle s'ouvre, car le doigt ne
+  // l'a pas tirée de la hauteur qu'elle a prise (mesuré avant le correctif : comptée tirée de 224 px de plus, elle se fermait).
+  const feuille = page.getByRole('dialog', { name: 'Mon plan' });
+  await page.keyboard.press('Escape');
+  await expect(feuille).toHaveCount(0);
+  const tenue = await bouton.evaluate(async (b) => {
+    const meta = window.__carnet.repo.meta;
+    const lire = meta.lire;
+    meta.lire = async (cle) => { const v = await lire.call(meta, cle); if (cle === 'monPlan') await new Promise((ok) => setTimeout(ok, 120)); return v; };
+    b.click();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const f = document.querySelector('.feuille');
+    const p = f.querySelector('.poignee');
+    const r = p.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    const evenement = (type, dy) => p.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy + dy, bubbles: true }));
+    evenement('pointerdown', 0);
+    evenement('pointermove', 12);
+    const [hautAvant, hauteurAvant] = [f.getBoundingClientRect().top, f.offsetHeight];
+    // Le doigt tient ; le plan arrive.
+    await new Promise((ok) => setTimeout(ok, 300));
+    const [hautApres, hauteurApres] = [f.getBoundingClientRect().top, f.offsetHeight];
+    evenement('pointerup', 12);
+    meta.lire = lire;
+    return { hautAvant, hauteurAvant, hautApres, hauteurApres };
+  });
+  expect(tenue.hauteurApres, 'le plan est arrivé sous le doigt').toBeGreaterThan(tenue.hauteurAvant + 100);
+  expect(Math.abs(tenue.hautApres - tenue.hautAvant), 'immobile sous le doigt').toBeLessThan(1);
+  await finirAnimations(page.locator('.voile-feuille'));
+  await expect(feuille, 'restée ouverte').toHaveCount(1);
+  expect(await translationY(feuille)).toBe(0);
+});
+
+test('v13 · la feuille : Échap, « Fermer » et un toucher hors d\'elle la ferment toujours (au ressort, sans rien laisser toucher pendant sa sortie), le focus revient ; en mouvement réduit, un fondu court, aucune animation de transformation', async ({ page }) => {
+  const { feuille, bouton } = await ouvrirPlan(page);
+  // Ce qu'on voit de la feuille, lu dans la même tâche que l'action qui la ferme : une sortie en fondu dure 200 ms, un
+  // aller-retour de plus avec la page pourrait la manquer (mesuré : la feuille déjà retirée, le test attendait jusqu'à 30 s).
+  await page.evaluate(() => {
+    window.__voirFeuille = () => {
+      const v = document.querySelector('.voile-feuille');
+      const f = v && v.querySelector('.feuille');
+      if (!f) return null;
+      return {
+        animations: v.getAnimations({ subtree: true }).map((a) => ({
+          proprietes: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((c) => !['offset', 'computedOffset', 'easing', 'composite'].includes(c))))],
+          duree: a.effect.getComputedTiming().duration,
+        })),
+        y: new DOMMatrixReadOnly(getComputedStyle(f).transform).m42, inerte: f.inert,
+      };
+    };
+  });
+  const echap = () => page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return window.__voirFeuille();
+  });
+  // Échap : la sortie est animée, la feuille est inerte (le voile prend alors tout toucher : test suivant) ; puis elle est
+  // retirée.
+  const sortieRessort = await echap();
+  expect(sortieRessort.inerte).toBe(true);
+  expect(sortieRessort.animations.length).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(feuille).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+  // « Fermer ».
+  await bouton.click();
+  await expect(feuille).toBeVisible();
+  await feuille.getByRole('button', { name: 'Fermer' }).click();
+  await expect(feuille).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+  // Un toucher sur le voile, au-dessus de la feuille.
+  await bouton.click();
+  await expect(feuille).toBeVisible();
+  await finirAnimations(feuille);
+  await page.mouse.click(195, 40);
+  await expect(feuille).toHaveCount(0);
+
+  // « Réduire les animations » (spec §3.5) : un fondu court à la place du ressort, aucun élan. Elle s'ouvre et se ferme en
+  // fondu (l'opacité seule, 200 ms au plus), jamais en glissant ; tirée, elle suit toujours le doigt ; lâchée, elle revient d'un
+  // coup, sans animation.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Les animations en cours sous le voile : leurs propriétés animées et leur durée.
+  const animees = async () => (await page.evaluate(() => window.__voirFeuille()))?.animations ?? [];
+  // L'ouverture, lue dès que la feuille est là (son fondu dure 200 ms).
+  const entree = await bouton.evaluate(async (b) => {
+    b.click();
+    for (let i = 0; i < 50 && !document.querySelector('.voile-feuille .feuille'); i++) await new Promise((ok) => setTimeout(ok, 0));
+    return window.__voirFeuille();
+  });
+  expect(entree.animations.length, 'un fondu à l\'ouverture').toBeGreaterThan(0);
+  expect(entree.animations.every((a) => a.proprietes.length === 1 && a.proprietes[0] === 'opacity' && a.duree <= 200), JSON.stringify(entree)).toBe(true);
+  expect(entree.y).toBe(0);
+  await expect(feuille).toBeVisible();
+  await finirAnimations(feuille);
+  await finirAnimations(page.locator('.voile-feuille'));
+  expect(await page.locator('.voile-feuille').evaluate((v) => [getComputedStyle(v.querySelector('.feuille')).opacity, getComputedStyle(v.querySelector('.voile-fond')).opacity])).toEqual(['1', '1']);
+  await tirer(page, [[30, 30], [60, 30]], { lever: false });
+  expect(await translationY(feuille)).toBe(60);
+  // Tenue avant d'être levée : sans élan, elle revient d'un coup (d'un coup sec, elle se fermerait, en fondu).
+  await page.waitForTimeout(150);
+  await page.locator('.feuille .poignee').evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true }));
+  });
+  expect(await animees()).toEqual([]);
+  expect(await translationY(feuille)).toBe(0);
+  // Échap : la sortie en fondu, sans glisser ; rien ne s'y touche pendant ce temps ; puis elle est retirée, le focus revient.
+  const sortie = await echap();
+  expect(sortie.animations.length, 'un fondu à la fermeture').toBeGreaterThan(0);
+  expect(sortie.animations.every((a) => a.proprietes.length === 1 && a.proprietes[0] === 'opacity' && a.duree <= 200), JSON.stringify(sortie)).toBe(true);
+  expect([sortie.y, sortie.inerte]).toEqual([0, true]);
+  await expect(feuille).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+  // Un coup sec : elle se ferme, en fondu aussi.
+  await bouton.click();
+  await expect(feuille).toBeVisible();
+  await finirAnimations(page.locator('.voile-feuille'));
+  // Le coup sec (60 px en une trentaine de ms) et ce qu'on voit au lâcher, dans la même évaluation.
+  const geste = await page.locator('.feuille .poignee').evaluate(async (p) => {
+    const r = p.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    const evenement = (type, dy) => p.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy + dy, bubbles: true }));
+    evenement('pointerdown', 0);
+    for (const dy of [20, 40, 60]) {
+      await new Promise((ok) => setTimeout(ok, 10));
+      evenement('pointermove', dy);
+    }
+    evenement('pointerup', 60);
+    return window.__voirFeuille()?.animations ?? [];
+  });
+  expect(geste.length > 0 && geste.every((a) => a.proprietes.length === 1 && a.proprietes[0] === 'opacity'), JSON.stringify(geste)).toBe(true);
+  await expect(feuille).toHaveCount(0);
+  await expect(bouton).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+// Pendant que la feuille se ferme (au ressort, environ 340 ms ; en fondu, 200 ms), elle est encore à l'écran : un toucher, sur
+// elle ou sur le voile, ne doit jamais traverser jusqu'à l'écran caché dessous. Relecture de la tâche 3, reproduit avant le
+// correctif (le voile passait alors en pointer-events: none) : « Fermer » touché, puis le bas de la feuille encore visible
+// 60 ms plus tard, et c'est « Terminer » de la fiche cachée qui le recevait (la fiche se fermait, l'app partait sur
+// Aujourd'hui) ; sur une étape à pastilles, il aurait enregistré une valeur sans qu'on la voie. La sortie est figée à
+// 40 ms de sa course (ses animations en pause) le temps des touchers : ils tombent à coup sûr pendant la sortie, quelle
+// que soit la machine ; puis elle reprend, et la feuille est retirée.
+async function fermerEtFiger(feuille) {
+  return feuille.getByRole('button', { name: 'Fermer' }).evaluate(async (b) => {
+    const v = b.closest('.voile-feuille');
+    b.click();
+    // Figée à 40 ms de course, comme un second toucher qui suit le premier. Posée, pas attendue : WebKit saute parfois des
+    // images, et la feuille, partie plus loin, ne couvrait plus aucune pastille (mesuré : 1 fois sur 3).
+    const animations = () => v.getAnimations({ subtree: true });
+    animations().forEach((a) => { a.pause(); a.currentTime = 40; });
+    const f = v.querySelector('.feuille');
+    const r = f.getBoundingClientRect();
+    const fermer = f.querySelector('.fermer').getBoundingClientRect();
+    return { enPause: animations().length > 0 && animations().every((a) => a.playState === 'paused'), presente: v.isConnected,
+      haut: r.top, fermer: [fermer.left + fermer.width / 2, fermer.top + fermer.height / 2] };
+  });
+}
+// La sortie reprise (si un toucher a traversé et fermé l'écran dessous, la feuille est déjà partie avec lui).
+const reprendre = (page) => page.evaluate(() => document.querySelector('.voile-feuille')?.getAnimations({ subtree: true }).forEach((a) => a.play()));
+// Ce que montre l'écran sous la feuille : son adresse, son titre de question, ses choix et leur état.
+const ecranDessous = (page) => page.evaluate(() => ({
+  adresse: location.hash,
+  question: document.querySelector('.titre-question')?.textContent.trim() ?? null,
+  choix: [...document.querySelectorAll('[aria-pressed]')].filter((b) => !b.closest('.voile-feuille')).map((b) => `${b.textContent.trim()} : ${b.getAttribute('aria-pressed')}`),
+}));
+const centre = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+
+test('v13 · pendant que la feuille se ferme, un toucher ne traverse jamais jusqu\'à l\'écran dessous : ni « Fermer » touché deux fois, ni le bas de la feuille encore visible, ni le voile ; l\'adresse, l\'étape et ses choix ne changent pas, au ressort et en mouvement réduit', async ({ page }) => {
+  for (const mouvement of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion: mouvement });
+    // Au récapitulatif : sous le bas de la feuille, « Terminer » (qui ferme la fiche et part sur Aujourd'hui).
+    const { feuille, bouton } = await ouvrirPlan(page);
+    const fiche = page.getByRole('dialog', { name: 'Épisode' });
+    const terminer = await centre(fiche.getByRole('button', { name: 'Terminer' }));
+    let avant = await ecranDessous(page);
+    let sortie = await fermerEtFiger(feuille);
+    expect([sortie.presente, sortie.enPause], `${mouvement} : la sortie figée en route`).toEqual([true, true]);
+    expect(terminer[1], `${mouvement} : « Terminer » est sous la feuille`).toBeGreaterThan(sortie.haut + 20);
+    await page.touchscreen.tap(...sortie.fermer);
+    await page.touchscreen.tap(...terminer);
+    await page.touchscreen.tap(195, Math.max(10, sortie.haut / 2));
+    await page.mouse.click(...terminer);
+    await reprendre(page);
+    await expect(feuille).toHaveCount(0);
+    expect(await ecranDessous(page), `${mouvement} : récapitulatif`).toEqual(avant);
+    await expect(fiche.getByRole('heading', { name: 'Récapitulatif' })).toBeVisible();
+    await expect(bouton).toBeFocused();
+
+    // Sur une étape à pastilles (Déclencheur) : sous le bas de la feuille, des pastilles, qu'un toucher choisirait.
+    await fiche.getByRole('button', { name: /^Déclencheur/ }).click();
+    await expect(fiche.getByRole('heading', { name: 'Ça a démarré avec…' })).toBeVisible();
+    await fiche.locator('.ligne-plan').getByRole('button', { name: 'Mon plan' }).click();
+    await expect(feuille).toContainText('je sors marcher');
+    await finirAnimations(feuille);
+    avant = await ecranDessous(page);
+    sortie = await fermerEtFiger(feuille);
+    expect([sortie.presente, sortie.enPause], `${mouvement} : la sortie figée en route (étape)`).toEqual([true, true]);
+    // Les pastilles que la feuille couvre encore, à leur centre.
+    const couvertes = await fiche.locator('.pastille').evaluateAll((ps, haut) => ps.map((p) => p.getBoundingClientRect())
+      .filter((r) => r.top + r.height / 2 > haut + 20 && r.top + r.height / 2 < innerHeight - 20).map((r) => [r.left + r.width / 2, r.top + r.height / 2]), sortie.haut);
+    expect(couvertes.length, `${mouvement} : des pastilles sous la feuille`).toBeGreaterThan(0);
+    await page.touchscreen.tap(...sortie.fermer);
+    for (const point of couvertes.slice(0, 3)) await page.touchscreen.tap(...point);
+    await page.touchscreen.tap(195, Math.max(10, sortie.haut / 2));
+    await reprendre(page);
+    await expect(feuille).toHaveCount(0);
+    expect(await ecranDessous(page), `${mouvement} : étape à pastilles`).toEqual(avant);
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+// Le pouce d'un rail : sa place (dans le repère du rail) et ce qui se voit. Caché (display: none), sa transformation calculée
+// est « none » : sa place est alors celle posée en style par le code.
+const pouceDe = (g) => g.evaluate((rail) => {
+  const p = rail.querySelector(':scope > .pouce');
+  const b = rail.querySelector(':scope > button[aria-pressed="true"]');
+  const montre = getComputedStyle(p).display !== 'none';
+  return { glisse: rail.hasAttribute('data-glisse'), montre, animations: p.getAnimations().length,
+    x: new DOMMatrixReadOnly(montre ? getComputedStyle(p).transform : p.style.transform || 'none').m41,
+    largeur: parseFloat(montre ? getComputedStyle(p).width : p.style.width),
+    cible: b && [b.offsetLeft, b.offsetWidth], fondBoutons: [...rail.querySelectorAll(':scope > button')].map((x) => getComputedStyle(x).backgroundColor) };
+});
+
+test('v13 · le pouce d\'un segment glisse au ressort sous le segment choisi, interruptible ; pendant le glissement, les libellés restent lisibles ; en clair et en sombre, et sans mouvement en mouvement réduit', async ({ page }) => {
+  for (const [schema, t] of THEMES) {
+    await page.emulateMedia({ colorScheme: schema });
+    await aller(page, '#/soins');
+    const g = groupe(page, 'Soins');
+    await expect(g.getByRole('button', { name: 'Soins : Rendez-vous' })).toHaveAttribute('aria-pressed', 'true');
+    // Au repos, le choix se peint lui-même (son aplat, son anneau) ; le rail porte le contour, le pouce est caché.
+    const repos = await pouceDe(g);
+    expect([repos.glisse, repos.montre], schema).toEqual([false, false]);
+    expect(await g.evaluate((r) => [getComputedStyle(r).backgroundColor, getComputedStyle(r).boxShadow, getComputedStyle(r).borderTopLeftRadius]), schema)
+      .toEqual([rgb(t.surface), contourDe(t), '999px']);
+    await g.getByRole('button', { name: 'Soins : Traitement' }).click();
+    // Juste après le toucher : le pouce glisse, les boutons ne peignent rien, le pouce porte l'aplat, l'anneau et les libellés.
+    const enRoute = await pouceDe(g);
+    expect([enRoute.glisse, enRoute.montre, enRoute.animations > 0], schema).toEqual([true, true, true]);
+    expect(new Set(enRoute.fondBoutons), schema).toEqual(new Set(['rgba(0, 0, 0, 0)']));
+    expect(await g.locator('.pouce').evaluate((p) => [getComputedStyle(p).backgroundColor, getComputedStyle(p).boxShadow, getComputedStyle(p).color]), schema)
+      .toEqual([rgb(t.accent), anneau(t['anneau-choix']), rgb(t['sur-accent'])]);
+    // La copie des libellés, muette pour les lecteurs d'écran (texte alternatif vide).
+    expect(await g.locator('.pouce-libelle').evaluateAll((ls) => ls.map((l) => getComputedStyle(l, '::before').content)), schema)
+      .toEqual(['"Rendez-vous" / ""', '"Notes" / ""', '"Traitement" / ""']);
+    // Chaque libellé copié a la graisse de son bouton (600 le choix fait, 400 les autres) : à cheval sur le bord du pouce, un
+    // libellé ne change que de couleur (relecture de la tâche 3 : la copie prenait 600 partout, « Not » en 400 et « es » en 600).
+    expect(await g.evaluate((r) => {
+      const bs = [...r.querySelectorAll(':scope > button')];
+      return [...r.querySelectorAll('.pouce-libelle')].map((l, i) => [getComputedStyle(l).fontWeight, getComputedStyle(bs[i]).fontWeight]);
+    }), schema).toEqual([['400', '400'], ['400', '400'], ['600', '600']]);
+    // À la fin : sous le segment choisi, puis caché ; le choix se peint de nouveau.
+    await finirAnimations(g);
+    const fin = await pouceDe(g);
+    expect(Math.abs(fin.x - fin.cible[0]), schema).toBeLessThan(0.5);
+    expect(Math.abs(fin.largeur - fin.cible[1]), schema).toBeLessThan(0.5);
+    expect([fin.glisse, fin.montre], schema).toEqual([false, false]);
+    const soins = await choixDe(g);
+    expect(soins.every((b) => b.rail), schema).toBe(true);
+    verifierGroupe(soins, t, `${schema} · Soins`);
+    // Interrompu : deux touchers coup sur coup, il finit sous le second.
+    await g.getByRole('button', { name: 'Soins : Notes' }).click();
+    await g.getByRole('button', { name: 'Soins : Rendez-vous' }).click();
+    await finirAnimations(g);
+    const second = await pouceDe(g);
+    expect([Math.abs(second.x - second.cible[0]) < 0.5, second.glisse], schema).toEqual([true, false]);
+  }
+  // « Réduire les animations » : le choix change d'un coup, sans glissement.
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const g = groupe(page, 'Soins');
+  await g.getByRole('button', { name: 'Soins : Traitement' }).click();
+  expect(await pouceDe(g)).toMatchObject({ glisse: false, montre: false, animations: 0 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+// Le pouce glisse quand on touche un segment, pas quand on change de jour (relecture de la tâche 3) : passé à la veille, dont
+// le sommeil est autre, le choix du Sommeil change d'un coup, sans glissement d'un jour à l'autre.
+test('v13 · le pouce ne glisse pas d\'un jour à l\'autre : passé à la veille, dont le sommeil est autre, le choix change d\'un coup ; touché, il glisse', async ({ page }) => {
+  await page.evaluate(async () => {
+    const r = window.__carnet.repo;
+    await r.journal.patch('2026-10-14', { sommeilRessenti: 'sommeil:mal' });
+    await r.journal.patch('2026-10-15', { sommeilRessenti: 'sommeil:bien' });
+  });
+  await page.reload();
+  await appPrete(page);
+  const g = groupe(page, 'Sommeil');
+  await expect(g.getByRole('button', { name: 'Sommeil : Bien' })).toHaveAttribute('aria-pressed', 'true');
+  await finirAnimations(g);
+  // Chaque glissement d'un rail, où qu'il soit (l'écran du jour peut être remonté).
+  await page.evaluate(() => {
+    window.__glissements = 0;
+    new MutationObserver((ms) => { for (const m of ms) if (m.target.hasAttribute('data-glisse')) window.__glissements += 1; })
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-glisse'] });
+  });
+  await page.getByRole('button', { name: 'Jour précédent' }).click();
+  await expect(g.getByRole('button', { name: 'Sommeil : Mal' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__glissements), 'la veille : aucun glissement').toBe(0);
+  expect(await pouceDe(g)).toMatchObject({ glisse: false, montre: false, animations: 0 });
+  // Touché, il glisse.
+  await g.getByRole('button', { name: 'Sommeil : Moyen' }).click();
+  expect(await page.evaluate(() => window.__glissements), 'touché : il glisse').toBe(1);
+  await finirAnimations(g);
+});
+
+// Un rail « petit » de Comprendre : sa forme, sa largeur et l'étendue de ses boutons (du bord gauche du premier au bord droit du
+// dernier), dans le repère de la page.
+const etendueRail = (g) => g.evaluate((rail) => {
+  const bs = [...rail.querySelectorAll(':scope > button')].map((b) => b.getBoundingClientRect());
+  const r = rail.getBoundingClientRect();
+  const s = getComputedStyle(rail);
+  return { enRail: !rail.hasAttribute('data-sans-pouce'), gauche: r.left, largeur: r.width, fond: s.backgroundColor, contour: s.boxShadow,
+    etendue: Math.max(...bs.map((b) => b.right)) - Math.min(...bs.map((b) => b.left)), debut: Math.min(...bs.map((b) => b.left)) };
+});
+
+// Relecture de la tâche 3 : un segmenté « petit » (boutons à la largeur de leur libellé) en rail prenait toute la largeur de
+// l'écran ; son fond et son contour dessinaient une longue pilule vide à droite des choix (de 16 à 374 px à 390, les boutons
+// s'arrêtant vers 145). Le rail colle à ses boutons, à 1 px près ; passé sur plusieurs lignes, il ne peint rien.
+test('v13 · un segmenté « petit » en rail (Comprendre : Période, Avant ou après, Mesure) colle à ses boutons, sans pilule vide à droite, en clair et en sombre, à 390 et à 375', async ({ page }) => {
+  for (const largeurEcran of [390, 375]) {
+    await page.setViewportSize({ width: largeurEcran, height: 844 });
+    for (const [schema, t] of THEMES) {
+      await page.emulateMedia({ colorScheme: schema });
+      for (const [route, noms] of [['#/comprendre/explosions', ['Période', 'Avant ou après']], ['#/comprendre/rythmes', ['Période', 'Mesure']]]) {
+        await aller(page, route);
+        for (const nom of noms) {
+          const g = groupe(page, nom);
+          await expect(g).toBeVisible();
+          await finirAnimations(g);
+          const m = await etendueRail(g);
+          const quoi = `${largeurEcran} · ${schema} · ${route} · ${nom}`;
+          if (m.enRail) {
+            expect(Math.abs(m.largeur - m.etendue), `${quoi} : largeur du rail ${m.largeur}, boutons ${m.etendue}`).toBeLessThanOrEqual(1);
+            expect(Math.abs(m.gauche - m.debut), `${quoi} : début`).toBeLessThanOrEqual(1);
+            expect([m.fond, m.contour], quoi).toEqual([rgb(t.surface), contourDe(t)]);
+          } else {
+            expect([m.fond, m.contour], `${quoi} : sur plusieurs lignes, le rail ne peint rien`).toEqual(['rgba(0, 0, 0, 0)', 'none']);
+          }
+        }
+      }
+    }
+    // « Période » et « Avant ou après » tiennent sur une ligne : ce sont bien des rails.
+    await aller(page, '#/comprendre/explosions');
+    for (const nom of ['Période', 'Avant ou après']) expect((await etendueRail(groupe(page, nom))).enRail, `${largeurEcran} · ${nom}`).toBe(true);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+});
+
+test('v13 · le pouce des onglets : sous l\'onglet actif, il glisse au ressort vers le nouvel onglet', async ({ page }) => {
+  await aller(page, '#/aujourdhui');
+  const nav = page.locator('nav.capsule-onglets');
+  const place = () => nav.evaluate((n) => {
+    const [p, a] = [n.querySelector('.pouce-onglet').getBoundingClientRect(), n.querySelector('.onglet[aria-current="page"]').getBoundingClientRect()];
+    return { ecart: Math.round(Math.abs(p.left - a.left) + Math.abs(p.width - a.width)), animations: n.querySelector('.pouce-onglet').getAnimations().length };
+  });
+  await finirAnimations(nav);
+  expect(await place()).toEqual({ ecart: 0, animations: 0 });
+  await nav.getByRole('link', { name: 'Réglages' }).click();
+  await expect(page.locator('.onglet[aria-current="page"]')).toHaveText('Réglages');
+  expect((await place()).animations).toBeGreaterThan(0);
+  await finirAnimations(nav);
+  expect(await place()).toEqual({ ecart: 0, animations: 0 });
+});
+
+// Un toucher (pointerType touch, ou la souris) posé sur un élément, sans le lever ; rend son état d'appui aussitôt après.
+const poserDoigt = (loc, type = 'touch') => loc.evaluate((e, ty) => {
+  const r = e.getBoundingClientRect();
+  e.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: ty, isPrimary: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true }));
+  return e.getAttribute('data-appui');
+}, type);
+const leverDoigt = (loc, dy = 0, type = 'touch') => loc.evaluate((e, [d, ty]) => {
+  const r = e.getBoundingClientRect();
+  e.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: ty, isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + d, bubbles: true }));
+}, [dy, type]);
+const appui = (loc) => loc.evaluate((e) => [e.getAttribute('data-appui'), getComputedStyle(e).transform, getComputedStyle(e).opacity]);
+
+test('v13 · le retour à l\'appui : au doigt, après un petit délai, l\'élément s\'enfonce (0,955), puis revient ; un toucher qui défile n\'enfonce rien ; ni la souris, ni les écrans de l\'émotion ; en mouvement réduit, une opacité', async ({ page }) => {
+  await aller(page, '#/aujourdhui');
+  const bureau = groupe(page, 'Lieu').getByRole('button', { name: 'Bureau' });
+  await expect(bureau).toBeVisible();
+  // Posé : rien tout de suite (un défilement peut commencer), puis enfoncé.
+  expect(await poserDoigt(bureau)).toBe(null);
+  await expect.poll(async () => (await appui(bureau))[0]).toBe('presse');
+  await finirAnimations(bureau);
+  expect((await appui(bureau))[1]).toBe('matrix(0.955, 0, 0, 0.955, 0, 0)');
+  // Levé : il revient (450 ms), puis l'attribut part.
+  await leverDoigt(bureau);
+  expect((await appui(bureau))[0]).toBe('relache');
+  await finirAnimations(bureau);
+  expect((await appui(bureau))[1]).toBe('none');
+  await expect.poll(async () => (await appui(bureau))[0]).toBe(null);
+  // Un toucher bref (levé avant le délai) a aussi son retour.
+  await poserDoigt(bureau);
+  await leverDoigt(bureau);
+  expect(['presse', 'relache']).toContain((await appui(bureau))[0]);
+  await expect.poll(async () => (await appui(bureau))[0]).toBe(null);
+  // Le doigt bouge de plus de 10 px (un défilement commence) : rien.
+  await poserDoigt(bureau);
+  await bureau.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    e.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + 14, bubbles: true }));
+  });
+  await page.waitForTimeout(150);
+  expect((await appui(bureau))[0]).toBe(null);
+  await leverDoigt(bureau, 14);
+  // La souris : rien (le retour est celui du doigt).
+  await poserDoigt(bureau, 'mouse');
+  await page.waitForTimeout(150);
+  expect((await appui(bureau))[0]).toBe(null);
+  await leverDoigt(bureau, 0, 'mouse');
+  // Les écrans de l'émotion (.moment-plein) : rien.
+  const emotion = await page.evaluate(async () => {
+    const zone = document.createElement('div');
+    zone.className = 'moment-plein';
+    zone.innerHTML = '<button type="button" class="pastille">essai</button>';
+    document.querySelector('main').append(zone);
+    const b = zone.querySelector('button');
+    const r = b.getBoundingClientRect();
+    b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.left + 2, clientY: r.top + 2, bubbles: true }));
+    await new Promise((ok) => setTimeout(ok, 150));
+    const vu = b.getAttribute('data-appui');
+    b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.left + 2, clientY: r.top + 2, bubbles: true }));
+    zone.remove();
+    return vu;
+  });
+  expect(emotion).toBe(null);
+  // « Réduire les animations » : une opacité de 0,7, sans changer de taille.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await poserDoigt(bureau);
+  await expect.poll(async () => (await appui(bureau))[0]).toBe('presse');
+  expect((await appui(bureau)).slice(1)).toEqual(['none', '0.7']);
+  await leverDoigt(bureau);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 });

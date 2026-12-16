@@ -37,17 +37,28 @@ test.beforeEach(async ({ page }) => {
 
 // Style final d'un choix (après le fondu de 150 ms) et de sa coche, de 15 ou 16 px (arrondie : à une place hors du pixel
 // entier, WebKit la mesure à 16,000008).
+// v13 (tâche 3) : dans un segmenté, le pouce, frère du bouton, glisse d'un choix à l'autre ; tant que le rail porte
+// data-glisse, le choix fait ne peint rien, c'est le pouce qui peint. On attend donc les animations du rail entier, jusqu'à
+// ce qu'il soit posé (lu juste après le toucher sur « 7 j », au milieu du glissement, le fond du choix était transparent).
 const styleDe = (loc) => loc.evaluate(async (e) => {
-  await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+  const zone = e.closest('.rail-segmente') || e;
+  for (let tour = 0; tour < 20; tour++) {
+    const enCours = zone.getAnimations({ subtree: true });
+    if (!enCours.length && !zone.hasAttribute('data-glisse')) break;
+    await Promise.all(enCours.map((a) => a.finished.catch(() => {})));
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
   const s = getComputedStyle(e);
   const coche = e.querySelector(':scope > .coche');
   const svg = coche && coche.querySelector('svg');
   const petit = e.querySelector('small');
+  const sr = zone !== e && !zone.hasAttribute('data-sans-pouce') ? getComputedStyle(zone) : null;
   return {
     fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow,
     coche: Boolean(coche && getComputedStyle(coche).display !== 'none' && Math.round(svg.getBoundingClientRect().width) >= 15 && Math.round(svg.getBoundingClientRect().width) <= 16),
     trait: svg ? svg.getAttribute('stroke-width') : null,
     petit: petit ? getComputedStyle(petit).color : null,
+    rail: sr && [sr.backgroundColor, sr.boxShadow],
   };
 });
 // Choisi : le fond, le texte, la graisse et l'anneau attendus ; la coche (au trait de 3) seulement sur les écrans de l'émotion
@@ -64,11 +75,17 @@ function verifierChoisi(s, { fond, texte, anneau, coche = false }, quoi, graisse
 }
 // Non choisi (v12) : le fond d'un choix non fait (--fond-choix : transparent en v12, --surface en v12.1, sur une carte comme
 // sur le fond de l'écran), avec son contour, en 400, sans coche ; son texte AA sur ce fond. Sur les écrans de l'émotion, un
-// fond plein (`plein`), sans contour.
+// fond plein (`plein`), sans contour. v13 (tâche 3) : dans un segmenté sur une ligne (`rail`), le rail porte le fond --surface
+// et le contour, et le segment non choisi ne peint rien ; son texte se lit sur le fond du rail.
 function verifierNonChoisi(s, quoi, { t, plein = null }) {
   const fond = plein || rgb(t.surface);
-  expect(s.fond, `${quoi} : fond`).toBe(fond);
-  if (!plein) expect(s.contour, `${quoi} : contour`).toBe(contourDe(t));
+  if (s.rail) {
+    expect(s.rail, `${quoi} : le rail porte le fond et le contour`).toEqual([fond, contourDe(t)]);
+    expect([s.fond, s.contour], `${quoi} : le segment ne peint rien`).toEqual(['rgba(0, 0, 0, 0)', 'none']);
+  } else {
+    expect(s.fond, `${quoi} : fond`).toBe(fond);
+    if (!plein) expect(s.contour, `${quoi} : contour`).toBe(contourDe(t));
+  }
   expect(s.graisse, `${quoi} : graisse`).toBe('400');
   expect(s.coche, `${quoi} : sans coche`).toBe(false);
   expect(contraste(fond, s.texte), `${quoi} : AA`).toBeGreaterThanOrEqual(4.5);
@@ -133,12 +150,15 @@ test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill
     await expect(bureau).toHaveAttribute('aria-pressed', 'false');
     verifierNonChoisi(await styleDe(bureau), `${schema} Bureau effacé`, { t });
 
-    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec l'anneau (v13 ; la coche avant).
+    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec l'anneau (v13 ; la coche avant). v13 (tâche 3) : un
+    // segmenté en rail ; « Tout », non choisi, ne peint rien, le rail porte le fond et le contour.
     await aller(page, '#/analyse');
     const periode = groupe(page, 'Période');
     await periode.getByRole('button', { name: 'Période : 7 j' }).click();
     verifierChoisi(await styleDe(periode.getByRole('button', { name: 'Période : 7 j' })), attendu(t, null), `${schema} 7 j`);
-    verifierNonChoisi(await styleDe(periode.getByRole('button', { name: 'Période : Tout' })), `${schema} Tout`, { t });
+    const tout = await styleDe(periode.getByRole('button', { name: 'Période : Tout' }));
+    expect(tout.rail, `${schema} Tout : dans un rail (v13)`).not.toBeNull();
+    verifierNonChoisi(tout, `${schema} Tout`, { t });
 
     // Dans un parcours : l'accent (v12 : plus de couleur de l'épisode) ; une précision en petit reste lisible ; un chiffre
     // choisi est en 700.
@@ -379,6 +399,11 @@ const debordements = (page) => page.evaluate(() => {
 });
 
 test('en grand texte (19, 21, 23), aucun choix ne déborde de sa boîte : Soins, Historique, Comprendre ; ses voisins ne bougent pas', async ({ page }) => {
+  // 68 touchers, et après chacun boites() attend que le groupe soit posé : depuis la v13 (tâche 3), le pouce d'un segmenté
+  // glisse au ressort vers le choix fait (mesuré : 333 à 400 ms par toucher). Mesuré : 18,4 s avant la tâche 3, 28,2 s seul
+  // après, 30,9 s dans la suite complète, au-delà des 30 s par défaut. Son délai à lui, comme les tests longs de v7-controle ;
+  // aucune vérification n'est allégée.
+  test.setTimeout(90000);
   // [écran, groupe, ses choix] : chaque choix est fait tour à tour.
   const CAS = [
     ['#/soins', 'Soins', ['Rendez-vous', 'Notes', 'Traitement']],

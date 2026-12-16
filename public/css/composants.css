@@ -176,16 +176,19 @@ html:has(.capsule-actions) .bas-flottant { padding-top: calc(var(--h-capsule-act
 }
 /* La capsule des onglets : 64 de haut, rayon 32, en verre (fin), un liseré et une ombre portée. Icônes de 25 au trait,
    libellés de 10 en 500, en --text-2. L'onglet actif est en --accent-texte, avec son icône pleine (barre-onglets.js) et son
-   libellé en 600, sans pilule. */
+   libellé en 600 ; dessous, le pouce neutre (plus bas), jamais l'accent. */
 .onglets {
   position: relative; display: flex; height: var(--h-capsule-onglets); padding: 4px; border-radius: 32px;
   background: var(--verre); -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
   box-shadow: inset 0 0 0 .5px var(--verre-bord), inset 0 1px 0 var(--verre-bord), var(--ombre);
 }
 .onglet {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border-radius: 28px; color: var(--text-2); text-decoration: none;
 }
+/* Le pouce des onglets (v13, spec §3.5 ; barre-onglets.js) : une pilule neutre (--surface-2, comme la maquette) sous l'onglet
+   actif, qui glisse au ressort ; les onglets passent dessus. Sa place et sa largeur sont posées par le code. */
+.pouce-onglet { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 28px; background: var(--surface-2); pointer-events: none; }
 /* « Réduire la transparence » : le verre devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » : un
    contour net de 1,5 en --text-2 autour des capsules de verre (la maquette, §14 du skill apple-design). */
 @media (prefers-reduced-transparency: reduce) {
@@ -241,7 +244,8 @@ html:has(.capsule-actions) .toast:not(.en-haut) { bottom: calc(var(--reserve-act
 .toast button { border: 0; background: none; color: var(--bg); font-weight: 600; font-size: inherit; min-height: var(--cible); padding: 0 12px; text-decoration: underline; }
 
 /* ---------- Boîte de confirmation ---------- */
-.voile { position: fixed; inset: 0; z-index: 50; background: rgba(10, 9, 8, .38); display: grid; place-items: center; padding: 24px; }
+/* Le voile : --scrim (v13, spec §3.1 ; sapin à 34 % en clair, noir à 55 % en sombre). */
+.voile { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; place-items: center; padding: 24px; }
 /* Le voile d'une confirmation défile quand la boîte n'y tient plus (relecture finale de la v11 : en très grand texte, le
    long texte de « Revenir à l'état d'avant l'import ? » la faisait sortir de l'écran, en haut et en bas, ses deux boutons
    hors d'atteinte du doigt). Ses marges automatiques la centrent quand elle tient ; sinon, elle part du haut, sous la barre
@@ -319,8 +323,9 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
    Choisi : un aplat d'accent, le texte en --sur-accent, graisse 600 (700 pour un chiffre) et l'anneau de 2 px
    (--anneau-choix, v13), jamais la couleur seule. Dans une famille d'émotions ou une zone (.emo-*, .zone-*), l'aplat prend
    leur couleur (-fill, -on) et garde l'anneau (décision du 14/12 : le jaune n'a que 1,32:1 sur --surface en clair). Rien ne
-   change de taille au toucher. v13 (spec §2.1 b) : plus de coche ✓ devant le libellé, sauf sur les écrans de l'émotion,
-   gelés (.moment-plein, ecrans.css) ; ailleurs, coche.js ne la pose plus. */
+   change de taille quand on choisit (sous le doigt, l'appui enfonce un instant, puis tout revient : plus bas). v13 (spec
+   §2.1 b) : plus de coche ✓ devant le libellé, sauf sur les écrans de l'émotion, gelés (.moment-plein, ecrans.css) ;
+   ailleurs, coche.js ne la pose plus. */
 .coche { display: none; flex: none; }
 .coche svg { width: 16px; height: 16px; }
 /* La graisse ne change pas la largeur : le libellé (coche.js) garde la largeur de sa version en 600 (700 pour un chiffre),
@@ -364,13 +369,14 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 .ajout-pastille input { flex: 1; }
 
 /* Segmentés et Oui / Non : boutons séparés sur une ligne, de 48 comme une grille ; « large » (choix de vue,
-   période) : 44. En pilule de rayon 999, comme une pastille (v12.1). */
+   période) : 44. En pilule de rayon 999, comme une pastille (v12.1). v13 : sans fondu du fond ni du texte, le pouce du rail
+   (plus bas) fait le mouvement ; seul l'appui (ui/appui.js) a sa transition. */
 .segmente { display: flex; gap: var(--ecart); }
 .segmente button {
   flex: 1; min-height: var(--cible-grille); min-width: 56px; padding: 0 var(--esp-3);
   display: flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: 999px; background: var(--fond-choix); color: var(--text); box-shadow: inset 0 0 0 1px var(--contour);
-  font-size: var(--t-corps); transition: background var(--duree), color var(--duree);
+  font-size: var(--t-corps);
 }
 .segmente button[aria-pressed="true"] { background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); font-weight: 600; }
 /* « large » : jamais plus étroit que son libellé (min-content, et non 56 px, qui laissait le choix fait déborder dès un
@@ -378,9 +384,30 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 .segmente.large { width: 100%; flex-wrap: wrap; }
 .segmente.large button { min-width: min-content; min-height: var(--cible); padding: 0 6px; gap: 4px; font-size: var(--t-sous); }
 /* « petit » (v7, Comprendre : période, mesure, avant ou après) : de petites pastilles à la largeur de leur libellé, qui
-   passent à la ligne, en accent une fois choisies ; cibles de 44. En pilule, comme les autres segments (v12.1). */
-.segmente.petit { flex-wrap: wrap; }
+   passent à la ligne, en accent une fois choisies ; cibles de 44. En pilule, comme les autres segments (v12.1). Le groupe
+   colle à ses boutons (fit-content, jamais plus large que l'écran, pour garder le retour à la ligne) : en rail (v13, plus
+   bas), son fond et son contour s'arrêtent au dernier choix, sans longue pilule vide à droite (relecture de la tâche 3). */
+.segmente.petit { flex-wrap: wrap; width: fit-content; max-width: 100%; }
 .segmente.petit button { flex: 0 0 auto; min-width: 0; min-height: var(--cible); padding: 0 12px; gap: 4px; font-size: var(--t-petit); }
+/* Le rail (v13, spec §3.5 et §2.1 c ; segmente.js) : sur une ligne, les segments forment une seule pilule, le rail, qui porte
+   le fond d'un choix non fait et son contour ; les segments non choisis ne peignent rien. Le choix fait se peint lui-même au
+   repos (aplat, anneau, 600). Le pouce (citron, son anneau) ne se montre que le temps de glisser d'un choix à l'autre, par-
+   dessus les segments, sans prendre les touchers ; il porte une copie des libellés (.pouce-copie, à --sur-accent), qui
+   glisse à rebours et reste en place : le libellé sous le pouce se lit toujours dans la couleur de l'aplat, celui hors du
+   pouce dans celle du texte. Sur plusieurs lignes (data-sans-pouce), des pilules séparées, comme avant. Les écarts ne
+   changent pas d'une forme à l'autre : la mise en page non plus. */
+.rail-segmente { position: relative; }
+.rail-segmente:not([data-sans-pouce]) { border-radius: 999px; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour); }
+.rail-segmente:not([data-sans-pouce]) > button:not([aria-pressed="true"]) { background: none; box-shadow: none; }
+.rail-segmente[data-glisse] > button[aria-pressed] { background: none; box-shadow: none; color: var(--text); }
+.rail-segmente > .pouce {
+  display: none; position: absolute; left: 0; top: 0; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 999px;
+  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix);
+}
+.rail-segmente[data-glisse] > .pouce { display: block; }
+.pouce-copie { position: absolute; left: 0; top: 0; }
+.pouce-libelle { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; }
+.pouce-libelle::before { content: attr(data-libelle); content: attr(data-libelle) / ""; }
 
 /* Dicter */
 .champ-avec-dicter { position: relative; }
@@ -631,3 +658,22 @@ button.effacer svg { width: 18px; height: 18px; }
 .etape-recap .memo-vocal { margin-top: 0; }
 .supprimer { align-self: flex-start; }
 .bandeau-message { flex-basis: 100%; text-align: center; font-size: var(--t-note); color: var(--text-2); padding-bottom: 4px; }
+
+/* ---------- Retour à l'appui (v13, spec §3.5 et §2.1 j ; ui/appui.js) ---------- */
+/* Sous le doigt, après un petit délai : l'élément s'enfonce à 0,955 en 90 ms (« presse »), puis revient en 450 ms sur la
+   courbe d'un ressort sans rebond (« relache »). La mise en page ne bouge pas (une transformation), et un choix fait n'y
+   gagne rien (aucune règle d'aria-pressed ne transforme). L'onglet : son icône seule, à 0,9. Jamais dans les écrans de
+   l'émotion (appui.js ne les touche pas). « Réduire les animations » : une opacité de 0,7, sans changer de taille ni de
+   transition (base.css). */
+html [data-appui="presse"] { transform: scale(var(--appui-echelle)); transition: transform var(--appui-entree); }
+html [data-appui="relache"] { transition: transform var(--appui-sortie); }
+/* La pastille garde son fondu du fond et du texte (plus haut), que la transition de l'appui remplacerait. */
+html .pastille[data-appui] { transition: transform var(--appui-entree), background var(--duree), color var(--duree); }
+html .pastille[data-appui="relache"] { transition: transform var(--appui-sortie), background var(--duree), color var(--duree); }
+html .onglet[data-appui] { transform: none; }
+.onglet-icone { transition: transform var(--appui-sortie); }
+.onglet[data-appui="presse"] .onglet-icone { transform: scale(.9); transition: transform var(--appui-entree); }
+@media (prefers-reduced-motion: reduce) {
+  html [data-appui="presse"] { transform: none; opacity: .7; }
+  .onglet[data-appui="presse"] .onglet-icone { transform: none; }
+}

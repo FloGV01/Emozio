@@ -9,11 +9,19 @@ const episodes = (page) => page.evaluate(() => window.__carnet.repo.episodes.tou
 const creer = (page, e) => page.evaluate(async (x) => (await window.__carnet.repo.episodes.creer(x)).id, e);
 const COLERE = { date: '2026-10-15', heure: '18:42', declencheur: 'declencheur:conflit', emotion: 'emotion:colere', intensite: 7,
   dessous: 'dessous:injustice', reaction: 'reaction:retrait_isolement' };
-// Aspect des boutons d'une feuille : nom, taille du texte, taille de l'icône.
-const aspectBoutons = (feuille) => feuille.evaluate((f) => [...f.querySelectorAll('button')].map((b) => {
-  const icone = b.querySelector('svg');
-  return [b.textContent.trim(), getComputedStyle(b).fontSize, icone ? `${icone.getBoundingClientRect().width}×${icone.getBoundingClientRect().height}` : null];
-}));
+// Aspect des boutons d'une feuille : nom, taille du texte, taille de l'icône. v13 : la feuille s'ouvre au ressort ; elle est
+// mesurée posée (en route, sa translation fractionnaire arrondit les boîtes au 1/64 de px : mesuré 18 × 17,99994 au lieu de
+// 18 × 18). Un ressort relancé en route (son contenu arrivé) remplace le précédent : on attend jusqu'au calme.
+const aspectBoutons = (feuille) => feuille.evaluate(async (f) => {
+  for (let tour = 0; tour < 20 && f.getAnimations({ subtree: true }).length; tour++) {
+    await Promise.all(f.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
+  return [...f.querySelectorAll('button')].map((b) => {
+    const icone = b.querySelector('svg');
+    return [b.textContent.trim(), getComputedStyle(b).fontSize, icone ? `${icone.getBoundingClientRect().width}×${icone.getBoundingClientRect().height}` : null];
+  });
+});
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 9, 15, 21, 0) });

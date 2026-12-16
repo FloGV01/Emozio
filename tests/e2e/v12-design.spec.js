@@ -43,8 +43,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Chaque bouton d'un groupe : sa boîte, son style, son rayon vu (999px, celui de la planche, ramené par le navigateur à la
-// moitié de la plus petite dimension : une pilule), sa coche (montrée ou non, sa taille, sa couleur) et ce qui bouge.
+// moitié de la plus petite dimension : une pilule), sa coche (montrée ou non, sa taille, sa couleur) et ce qui bouge. v13
+// (tâche 3) : `rail`, le fond et le contour du groupe quand c'est un segmenté en rail sur une ligne (le rail les porte, ses
+// segments non choisis ne peignent rien), sinon null.
 const choixDe = (loc) => loc.evaluate(async (g) => {
+  const rail = g.classList.contains('rail-segmente') && !g.hasAttribute('data-sans-pouce')
+    ? [getComputedStyle(g).backgroundColor, getComputedStyle(g).boxShadow] : null;
   const rayonVu = (b) => {
     const r = b.getBoundingClientRect();
     return `${Math.min(parseFloat(getComputedStyle(b).borderTopLeftRadius), Math.round(r.width * 2) / 4, Math.round(r.height * 2) / 4)}px`;
@@ -58,24 +62,27 @@ const choixDe = (loc) => loc.evaluate(async (g) => {
     const vue = Boolean(coche) && getComputedStyle(coche).display !== 'none';
     return {
       nom: b.textContent.trim(), presse: b.getAttribute('aria-pressed'), boite: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2),
-      fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow, transform: s.transform, rayon: rayonVu(b),
+      fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow, transform: s.transform, rayon: rayonVu(b), rail,
       coche: vue && { taille: Math.round(svg.getBoundingClientRect().width), trait: svg.getAttribute('stroke'), couleur: getComputedStyle(svg).color,
         cachee: coche.getAttribute('aria-hidden') },
     };
   });
 });
 
-test('v12 (3/9) · un choix fait, en clair et en sombre : un aplat d\'accent, le texte en --sur-accent, en 600, avec l\'anneau de 2 px et sans coche (v13) ; non fait, le fond --surface (v12.1) avec son contour, en pilule ; rien ne change de taille', async ({ page }) => {
+test('v12 (3/9) · un choix fait, en clair et en sombre : un aplat d\'accent, le texte en --sur-accent, en 600, avec l\'anneau de 2 px et sans coche (v13) ; non fait, le fond --surface (v12.1) avec son contour, en pilule (v13 : dans un segmenté, le rail les porte) ; rien ne change de taille', async ({ page }) => {
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     await viderBase(page);
-    // Une grille (Lieu), un segmenté (Sommeil), un Oui / Non (Traitement pris).
-    for (const [nom, choix] of [['Lieu', 'Congé / repos'], ['Sommeil', 'Bien'], ['Traitement pris', 'Partiel']]) {
+    // Une grille (Lieu), un segmenté (Sommeil), un Oui / Non (Traitement pris). v13 (tâche 3) : le segmenté et le Oui / Non
+    // sont des rails ; leurs segments non choisis ne peignent rien, le rail porte le fond --surface et le contour.
+    for (const [nom, choix, enRail] of [['Lieu', 'Congé / repos', false], ['Sommeil', 'Bien', true], ['Traitement pris', 'Partiel', true]]) {
       const quoi = `${schema} · ${nom} › ${choix}`;
+      const nonFait = enRail ? [TRANSPARENT, 'none'] : [rgb(t.surface), contourDe(t)];
       const avant = await choixDe(groupe(page, nom));
+      expect(avant[0].rail, `${quoi} : le rail`).toEqual(enRail ? [rgb(t.surface), contourDe(t)] : null);
       for (const b of avant) {
         expect(b.presse, `${quoi} : ${b.nom}`).toBe('false');
-        expect([b.fond, b.contour, b.graisse, b.coche], `${quoi} : ${b.nom}, non fait`).toEqual([rgb(t.surface), contourDe(t), '400', false]);
+        expect([b.fond, b.contour, b.graisse, b.coche], `${quoi} : ${b.nom}, non fait`).toEqual([...nonFait, '400', false]);
         expect(b.rayon, `${quoi} : ${b.nom}, en pilule`).toBe(`${b.boite[3] / 2}px`);
       }
       await toucher(page, nom, choix);
@@ -89,7 +96,7 @@ test('v12 (3/9) · un choix fait, en clair et en sombre : un aplat d\'accent, le
       // Rien ne change de taille ni de place : ni le choix fait, ni ses voisins, et aucun rebond.
       expect(apres.map((b) => b.boite), quoi).toEqual(avant.map((b) => b.boite));
       expect(apres.map((b) => b.transform), quoi).toEqual(apres.map(() => 'none'));
-      for (const b of apres.filter((x) => x.presse === 'false')) expect([b.fond, b.coche], `${quoi} : ${b.nom}`).toEqual([rgb(t.surface), false]);
+      for (const b of apres.filter((x) => x.presse === 'false')) expect([b.fond, b.coche], `${quoi} : ${b.nom}`).toEqual([nonFait[0], false]);
     }
   }
 });
