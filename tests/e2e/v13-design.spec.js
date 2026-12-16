@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '../aides/gardes.js';
 import { toucher, groupe, viderBase, aller, appPrete, simulerZonesSures } from '../aides/saisie.js';
-import { stabiliser, verserControle } from '../aides/controle.js';
+import { stabiliser, verserControle, ecouterMouvements, mouvements } from '../aides/controle.js';
 import { canaux, jetons } from '../aides/couleurs.js';
 import { vueMoment, bulle, noter, continuer, faisais, activite, loupe, champLoupe, ajouterMot, nomMot, couleurMot, familleMot } from '../aides/emotion.js';
 import { motsDeLaCarte } from '../../public/js/domain/carte-roue.js';
 import { couleurCase } from '../../public/js/ui/carte-geometrie.js';
+import { progresTitre, GRAND_DEBUT, BARRE_FIN } from '../../public/js/ui/composants/grand-titre.js';
 
 // v13 · Apple Design et la palette A (spec docs/superpowers/specs/2026-12-14-emozio-v13-design.md).
 // Tâche 1 (spec §3.1 à §3.3, §2.1 a et b) : un choix fait n'a plus de coche ; il garde aria-pressed, l'aplat d'accent (le
@@ -334,8 +335,10 @@ test('v13 · le grand titre se range dans la barre du haut : visible en haut de 
       await defiler(page, 60);
       const range = await titres(page);
       expect([range.grand, range.compact, range.replie, range.haut], quoi).toEqual([0, 1, true, 0]);
-      // Le verre : le fond translucide de --verre (70 % en clair, 66 % en sombre) et le flou.
-      expect(alpha(range.fond), `${quoi} : ${range.fond}`).toBeCloseTo(alpha(t.verre), 2);
+      // Le verre : le fond translucide et le flou. Tâche 5 : la barre a son verre à elle, --verre-barre (90 % en clair, 72 % en
+      // sombre, au lieu du verre fin de 70 et 66 %) : sur le verre fin, « ‹ Retour » (--accent-texte) n'avait que 3,19:1 en clair
+      // au-dessus du sapin #0e3b2e, et 3,92:1 en sombre au-dessus du blanc (docs/decisions.md, tâche 5).
+      expect(alpha(range.fond), `${quoi} : ${range.fond}`).toBeCloseTo(alpha(t['verre-barre']), 2);
       expect(range.flou, quoi).toMatch(/blur\(24px\)/);
       // De 0 à 80 px, tous les 2 px : jamais les deux titres pleins à la fois.
       for (let y = 0; y <= 80; y += 2) {
@@ -346,6 +349,135 @@ test('v13 · le grand titre se range dans la barre du haut : visible en haut de 
       await defiler(page, 0);
       expect((await titres(page)).replie, quoi).toBe(false);
     }
+  }
+});
+
+// Correction de la tâche 5 (relecture) : une page courte ne laisse plus les deux titres à mi-fondu au bout. Relevé avant la
+// correction (les fondus suivaient le défilement seul, de 14 à 44 et de 30 à 48 px), en 390 × 844 : « Tout effacer » à 47 px
+// (33 px de défilement possible, grand titre à 0,633, 2,08:1 en clair, 3,07:1 en sombre), Soins à 26, Bien-être à 44,
+// Export PSY à 36, Après coup à 50 ; en 375 × 667, Sauvegarde à 36, Me calmer vite à 20 (la v12.1.2 n'avait pas ce fondu).
+// Ces écrans, à chaque taille du texte de 17 à 53 px : au bout de la page, le grand titre est effacé et la barre pleine, ou,
+// sous 14 px de défilement possible (GRAND_DEBUT), le grand titre reste entier. Seconde relecture : resserrés aussi sous 14 px,
+// les seuils effaçaient le grand titre en 1 à 7 px de poussée, et en très grand texte, où le titre compact d'un écran poussé
+// se tait, l'écran restait sans titre (390 × 844 : Après coup à 49 px, 2 px de défilement possible ; Sauvegarde à 42 px, 7 ;
+// 375 × 667 : Après coup à 40 px, 5). Et la taille du texte changée sans défilement (de la taille d'avant, au bout de la
+// page) : l'état suit alors progresTitre(défilement, défilement possible) (le h1 observé, grand-titre.js), au lieu de garder
+// celui d'avant.
+// Troisième relecture : au-delà de 14 px de défilement possible, le défaut restait. Le titre compact muet (le très grand texte
+// sur un écran poussé : son texte caché, moins de 3 em de place), le grand titre s'effaçait quand même : Après coup, la liste,
+// à 50 px au bout de la page (16 px de défilement possible, 390 × 844), l'Historique à 53 px défilé de 60 px (152 px du grand
+// titre encore sous la barre), Réglages › Listes à 53 px (49 px) restaient sans aucun titre. Ce test l'acceptait : il lisait
+// l'opacité du titre compact, pas si son texte s'affichait. Désormais, le titre compact muet, le grand titre reste entier et
+// passe sous la barre (progresTitre, son troisième argument). À chaque taille : l'état suit progresTitre(défilement,
+// défilement possible, titre compact muet) ; à 60 px (au bout d'une page plus courte), un titre se voit toujours : le h1 à
+// opacité 1 et en partie sous la barre, ou le titre compact affiché et plein. L'Historique et Réglages › Listes, deux écrans
+// poussés longs, s'y ajoutent ; au bout d'une page longue, seul l'état est vérifié (le h1 est alors loin au-dessus).
+test('v13 · au bout d\'une page courte, le grand titre est rangé et la barre pleine (jamais à mi-fondu), ou entier sous 14 px de défilement possible ou quand le titre compact se tait ; à 60 px, un titre se voit toujours ; de 17 à 53 px, à 390 × 844 et à 375 × 667 ; la taille du texte changée sans défilement, l\'état suit', async ({ page }) => {
+  test.setTimeout(420000);
+  await verserControle(page);
+  const ecrans = [['Tout effacer', '#/reglages/effacer', '.effacer .btn'], ['Soins', '#/soins', '.carte-prochain'],
+    ['Bien-être', '#/bien-etre', '.bien-etre .entrees .ligne-carte'], ['Export PSY', '#/export-psy', 'pre.apercu-export'],
+    ['Après coup, la liste', '#/apres-coup', 'main.apres-coup-liste .ligne-apres-coup'], ['Sauvegarde', '#/reglages/sauvegarde', '.import .btn'],
+    ['Me calmer vite', '#/bien-etre/calmer', '.entree-bien-etre .ligne-element'], ['Historique', '#/historique', '.historique .semaine'],
+    ['Réglages › Listes', '#/reglages/listes', '.listes .groupe']];
+  let courtes = 0;
+  let tresCourtes = 0;
+  const muets = new Set();
+  for (const [largeur, hauteur] of [[390, 844], [375, 667]]) {
+    await page.setViewportSize({ width: largeur, height: hauteur });
+    for (const [nom, hash, attendu] of ecrans) {
+      const quoi = `${largeur} × ${hauteur} · ${nom}`;
+      await aller(page, hash);
+      await expect(page.locator(attendu).first(), quoi).toBeVisible();
+      await stabiliser(page);
+      const mesures = await page.evaluate(async () => {
+        const image = () => new Promise((ok) => requestAnimationFrame(ok));
+        const racine = document.documentElement;
+        const max = () => Math.max(0, racine.scrollHeight - Math.max(innerHeight, racine.clientHeight));
+        // La mise en page posée : la hauteur et le défilement inchangés deux images de suite (une seconde au plus), puis deux images.
+        const pose = async () => {
+          let avant = '';
+          for (let i = 0; i < 60; i += 1) {
+            await image();
+            const cle = `${racine.scrollHeight}|${scrollY}`;
+            if (cle === avant) break;
+            avant = cle;
+          }
+          await image();
+          await image();
+        };
+        const defiler = async (y) => {
+          const avant = scrollY;
+          const evenement = new Promise((ok) => { addEventListener('scroll', ok, { once: true }); setTimeout(ok, 1000); });
+          scrollTo(0, y);
+          if (scrollY !== avant) await evenement;
+          await pose();
+        };
+        const transparente = (el) => {
+          const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(getComputedStyle(el).backgroundColor);
+          return Boolean(m) && Number(m[1] || m[2]) === 0;
+        };
+        const lire = (taille) => {
+          const app = document.querySelector('.app');
+          const h1 = document.querySelector('main h1');
+          const barre = document.querySelector('main > .barre-haut');
+          const compact = barre.querySelector('.titre-compact');
+          const texte = compact.firstElementChild;
+          // Le titre compact se tait : son texte caché, ou moins de 3 em de place (composants.css).
+          const muet = getComputedStyle(texte).display === 'none'
+            || compact.getBoundingClientRect().width <= 3 * parseFloat(getComputedStyle(compact).fontSize);
+          return {
+            taille, defile: scrollY, max: max(), grand: Number(app.style.getPropertyValue('--p-grand-titre')), barre: Number(app.style.getPropertyValue('--p-titre')),
+            h1: Number(getComputedStyle(h1).opacity), compact: Number(getComputedStyle(compact).opacity), replie: app.hasAttribute('data-titre-replie'), muet,
+            // Ce qui se voit du h1 sous ce que la barre couvre (en px ; négatif : tout entier caché dessous ou plus haut). La barre
+            // couvre tout son haut dès qu'elle a un fond (le fond de la page sur un écran poussé, son verre une fois rangée) ;
+            // transparente (un onglet, le titre pas encore rangé), elle ne cache rien.
+            h1Dessous: Math.round(h1.getBoundingClientRect().bottom - (transparente(barre) ? 0 : barre.getBoundingClientRect().bottom)),
+          };
+        };
+        const sortie = [];
+        for (let t = 17; t <= 53; t += 1) {
+          racine.style.fontSize = t === 17 ? '' : `${t}px`;
+          await pose();
+          sortie.push({ quand: 'texte changé', ...lire(t) });
+          await defiler(60);
+          sortie.push({ quand: 'à 60 px', ...lire(t) });
+          if (max() > 60) {
+            await defiler(100000);
+            sortie.push({ quand: 'au bout', ...lire(t) });
+          }
+        }
+        racine.style.fontSize = '';
+        scrollTo(0, 0);
+        return sortie;
+      });
+      for (const m of mesures) {
+        const ici = `${quoi} · ${m.taille} px · ${m.quand} (défilement ${m.defile} sur ${m.max}${m.muet ? ', titre compact muet' : ''})`;
+        expect({ grand: m.grand, barre: m.barre }, ici).toEqual(progresTitre(m.defile, m.max, m.muet));
+        if (m.muet) muets.add(`${quoi} · ${m.taille} px`);
+        if (m.quand === 'texte changé') continue;
+        // À 60 px comme au bout, les fondus ont fini : le grand titre effacé, le titre compact et la barre pleins ; le titre compact
+        // muet, le grand titre entier sous la barre pleine ; sous 14 px de défilement possible (rien à défiler compris), le grand
+        // titre entier, ni la barre ni le titre compact.
+        const fin = m.max < GRAND_DEBUT ? { h1: 1, compact: 0, replie: false } : { h1: m.muet ? 1 : 0, compact: 1, replie: true };
+        expect({ h1: m.h1, compact: m.compact, replie: m.replie }, ici).toEqual(fin);
+        if (m.quand !== 'à 60 px') continue;
+        if (m.max >= GRAND_DEBUT && m.max < BARRE_FIN) courtes += 1;
+        if (m.max > 0 && m.max < GRAND_DEBUT) tresCourtes += 1;
+        // Un titre se voit toujours : le h1 entier, et en partie sous la barre, ou le titre compact affiché et plein.
+        expect((m.h1 === 1 && m.h1Dessous > 0) || (!m.muet && m.compact === 1), `${ici} : un titre se voit (h1 à ${m.h1}, ${m.h1Dessous} px sous la barre ; titre compact à ${m.compact})`).toBe(true);
+      }
+    }
+  }
+  // Les pages courtes relevées plus haut sont bien vues (14 tailles au moins, sur les 9 écrans et les deux tailles d'écran ; 25
+  // à la mesure), et les très courtes (moins de 14 px de défilement possible) de la seconde relecture aussi (3 au moins, les
+  // trois cas relevés ; 6 à la mesure). Le titre compact muet aussi : les trois cas de la troisième relecture, et 100 tailles au
+  // moins (217 à la mesure : les 7 écrans poussés, dès 40 px en 390 × 844 et dès 37 px en 375 × 667 ; jamais sur un onglet).
+  expect(courtes, 'des pages courtes vues').toBeGreaterThanOrEqual(14);
+  expect(tresCourtes, 'des pages très courtes vues').toBeGreaterThanOrEqual(3);
+  expect(muets.size, 'des titres compacts muets vus').toBeGreaterThanOrEqual(100);
+  for (const cas of ['390 × 844 · Après coup, la liste · 50 px', '390 × 844 · Historique · 53 px', '390 × 844 · Réglages › Listes · 53 px']) {
+    expect(muets.has(cas), `le titre compact muet : ${cas}`).toBe(true);
   }
 });
 
@@ -1345,5 +1477,153 @@ test('v13 · la typographie resserrée : le grand titre d\'un onglet, d\'un écr
       }
       await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     }
+  }
+});
+
+// ---------- Tâche 5 (spec §3.4 et §3.5) : le verre calme, et le contraste ----------
+// Les trois réglages d'accessibilité de l'iPhone, chacun émulé, et leur effet calculé sur le verre (la barre du haut rangée, la
+// capsule des onglets, la rangée d'actions d'Aujourd'hui) et sur la feuille.
+// « Réduire la transparence » : WebKit (celui de Playwright) ne connaît pas encore cette requête, et emulateMedia n'a pas d'option
+// pour elle (sonde de la tâche 5). On l'émule : les règles @media (prefers-reduced-transparency: reduce) des feuilles de l'app
+// valent pour tout média (CSSOM : leur mediaText passe à « all ») le temps du test, puis reprennent leur requête.
+const transparenceReduite = (page, oui) => page.evaluate((o) => {
+  if (o) {
+    window.__reduites = [];
+    for (const feuille of document.styleSheets) {
+      for (const regle of feuille.cssRules) {
+        if (regle instanceof CSSMediaRule && regle.media.mediaText.includes('prefers-reduced-transparency')) {
+          window.__reduites.push([regle, regle.media.mediaText]);
+          regle.media.mediaText = 'all';
+        }
+      }
+    }
+    return window.__reduites.length;
+  }
+  for (const [regle, requete] of window.__reduites || []) regle.media.mediaText = requete;
+  window.__reduites = [];
+  return 0;
+}, oui);
+// Une couleur calculée (rgb(), rgba() ou color(srgb … / a)) en [r, g, b, a], de 0 à 255 (a de 0 à 1).
+const rgbaDe = (c) => {
+  const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(c);
+  if (m) return [...[m[1], m[2], m[3]].map((x) => Math.round(Number(x) * 255)), m[4] === undefined ? 1 : Number(m[4])];
+  const p = c.match(/[\d.]+/g).map(Number);
+  return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+};
+// Le verre de l'écran affiché, la page défilée de 200 px (la barre rangée, en verre) : fond, flou et ombre de la barre du haut,
+// de la capsule des onglets, et des capsules neutres de la rangée d'actions (sur Aujourd'hui).
+const verres = async (page) => {
+  await defiler(page, 200);
+  return page.evaluate(() => {
+    const lire = (el) => { const s = getComputedStyle(el); return { nom: el.className, fond: s.backgroundColor, flou: s.webkitBackdropFilter || s.backdropFilter, ombre: s.boxShadow }; };
+    return [document.querySelector('main > .barre-haut'), document.querySelector('.bas-flottant .onglets'),
+      ...document.querySelectorAll('.actions-flottantes :is(.action-bande:not(.moment), .fab)')].filter(Boolean).map(lire);
+  });
+};
+const ALPHAS = { light: { barre: 0.9, verre: 0.7, epais: 0.84 }, dark: { barre: 0.72, verre: 0.66, epais: 0.82 } };
+const alphaAttendu = (v, a) => (v.nom.includes('barre-haut') ? a.barre : v.nom.includes('onglets') ? a.verre : a.epais);
+
+test('v13 · « Réduire la transparence » : le verre devient le fond de la page, sans flou (la barre du haut rangée, la capsule des onglets, la rangée d\'actions), en clair et en sombre ; sans le réglage, il reste translucide et flou', async ({ page }) => {
+  test.setTimeout(120000);
+  await verserControle(page);
+  for (const [schema, t] of THEMES) {
+    await page.emulateMedia({ colorScheme: schema });
+    for (const hash of ['#/aujourdhui', '#/reglages/emotions', '#/reglages']) {
+      await aller(page, hash);
+      await page.waitForFunction(() => document.documentElement.scrollHeight > innerHeight + 250);
+      const quoi = `${schema} · ${hash}`;
+      expect(await transparenceReduite(page, true), quoi).toBeGreaterThanOrEqual(2);
+      const calmes = await verres(page);
+      expect(calmes.length, quoi).toBeGreaterThanOrEqual(hash === '#/aujourdhui' ? 4 : 2);
+      for (const v of calmes) {
+        expect(rgbaDe(v.fond), `${quoi} · ${v.nom} : opaque, au fond de la page`).toEqual([...canaux(t.bg), 1]);
+        expect(v.flou, `${quoi} · ${v.nom} : sans flou`).toBe('none');
+      }
+      await transparenceReduite(page, false);
+      for (const v of await verres(page)) {
+        expect(rgbaDe(v.fond)[3], `${quoi} · ${v.nom} : translucide sans le réglage`).toBeCloseTo(alphaAttendu(v, ALPHAS[schema]), 2);
+        expect(v.flou, `${quoi} · ${v.nom} : flou sans le réglage`).toMatch(/blur\(\d+px\)/);
+      }
+      await defiler(page, 0);
+    }
+  }
+});
+
+test('v13 · « Augmenter le contraste » : le verre presque plein (95 %), un contour net de 1,5 en --text-2 (capsules, rangée d\'actions, feuille ; un filet sous la barre rangée), l\'anneau de 3 px, en clair et en sombre ; sans le réglage, rien de cela', async ({ page }) => {
+  test.setTimeout(120000);
+  await verserControle(page);
+  for (const [schema, t] of THEMES) {
+    const net = `${rgb(t['text-2'])} 0px 0px 0px 1.5px inset`;
+    for (const contraste of ['more', 'no-preference']) {
+      await page.emulateMedia({ colorScheme: schema, contrast: contraste });
+      const quoi = `${schema} · ${contraste}`;
+      await aller(page, '#/aujourdhui');
+      await page.waitForFunction(() => document.documentElement.scrollHeight > innerHeight + 250);
+      const vus = await verres(page);
+      expect(vus.length, quoi).toBe(4);
+      for (const v of vus) {
+        const [r, g, b, a] = rgbaDe(v.fond);
+        expect([r, g, b], `${quoi} · ${v.nom} : la couleur du verre`).toEqual(canaux(t.bg));
+        expect(a, `${quoi} · ${v.nom}`).toBeCloseTo(contraste === 'more' ? 0.95 : alphaAttendu(v, ALPHAS[schema]), 2);
+        if (v.nom.includes('barre-haut')) {
+          expect(v.ombre.includes(`${rgb(t['text-2'])} 0px -1.5px 0px 0px inset`), `${quoi} · le filet sous la barre : ${v.ombre}`).toBe(contraste === 'more');
+        } else {
+          expect(v.ombre.startsWith(net), `${quoi} · ${v.nom} : ${v.ombre}`).toBe(contraste === 'more');
+        }
+      }
+      // L'anneau d'un aplat de citron (« Émotion », dans la rangée d'actions).
+      expect(await page.locator('.actions-flottantes .action-bande.moment').evaluate((e) => getComputedStyle(e).boxShadow), quoi)
+        .toContain(contraste === 'more' ? anneau(t.text, 3) : anneau(t['anneau-choix'], 2));
+      // La feuille : son contour net en haut et sur les côtés, ses ombres de prolongement gardées.
+      await defiler(page, 0);
+      const { feuille } = await ouvrirPlan(page);
+      const ombre = await feuille.evaluate((f) => getComputedStyle(f).boxShadow);
+      expect(ombre.includes(`${rgb(t['text-2'])} 0px 1.5px 0px 0px inset`), `${quoi} · la feuille : ${ombre}`).toBe(contraste === 'more');
+      expect(ombre, `${quoi} · la feuille garde ses prolongements`).toContain(`${rgb(t.surface)} 0px 540px 0px 0px`);
+      await page.keyboard.press('Escape');
+      await expect(feuille).toHaveCount(0);
+    }
+  }
+  await page.emulateMedia({ contrast: 'no-preference' });
+});
+
+test('v13 · « Réduire les animations » : un segment, un onglet, la barre du haut au défilement, la feuille ouverte puis fermée ; rien ne glisse ni ne change de taille, seule la feuille fond (l\'opacité, 200 ms), en clair et en sombre', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ecouterMouvements(page);
+  await page.reload();
+  await appPrete(page);
+  await verserControle(page);
+  for (const [schema] of THEMES) {
+    await page.emulateMedia({ colorScheme: schema });
+    const quoi = (x) => `${schema} · ${x}`;
+    await aller(page, '#/soins');
+    await page.getByRole('button', { name: 'Soins : Rendez-vous', exact: true }).click();
+    await expect(page.locator('.carte-prochain')).toBeVisible();
+    await stabiliser(page);
+    await mouvements(page);
+    await page.evaluate(() => window.__fondus.splice(0));
+    await page.getByRole('button', { name: 'Soins : Notes', exact: true }).click();
+    await expect(page.locator('.notes-en-vrac')).toBeVisible();
+    await stabiliser(page);
+    expect(await mouvements(page), quoi('un segment')).toEqual([]);
+    await page.locator('.bas-flottant .onglets').getByRole('link', { name: 'Réglages' }).click();
+    await expect(page.locator('.reglages .a-propos')).toBeVisible();
+    await stabiliser(page);
+    expect(await mouvements(page), quoi('un onglet')).toEqual([]);
+    for (const y of [20, 40, 60, 200, 0]) {
+      await defiler(page, y);
+      expect(await page.locator('main > .barre-haut').evaluate((b) => getComputedStyle(b).transitionDuration), quoi(`la barre à ${y} px`)).toBe('0s');
+    }
+    expect(await mouvements(page), quoi('la barre du haut')).toEqual([]);
+    const { feuille } = await ouvrirPlan(page);
+    await stabiliser(page);
+    expect(await mouvements(page), quoi('la feuille ouverte')).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(feuille).toHaveCount(0);
+    await stabiliser(page);
+    expect(await mouvements(page), quoi('la feuille fermée')).toEqual([]);
+    // Le fondu, à l'ouverture puis à la fermeture : la feuille et son voile, l'opacité seule, en 200 ms.
+    expect(await page.evaluate(() => window.__fondus.splice(0)), quoi('les fondus')).toEqual(Array(2).fill(['fondu de feuille en 200 ms', 'fondu de voile-fond en 200 ms']).flat());
   }
 });

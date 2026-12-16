@@ -22,7 +22,9 @@
    « ‹ Retour »), et la barre grandit avec « Retour » en grand texte ; sur un onglet (.flottante), elle ne prend aucune place
    et passe sur le haut de l'écran. Le verre vient avec le titre rangé (--p-titre, de 0 à 1, entre 30 et 48 px de
    défilement) : avant, un écran poussé a le fond de la page (ce qui défile passe dessous sans se mêler à « Retour »), un
-   onglet rien (son grand titre est dessous). Aucune transition : la barre suit le défilement image par image. */
+   onglet rien (son grand titre est dessous). Aucune transition : la barre suit le défilement image par image. Tâche 5 : son
+   verre est --verre-barre, plus dense que le verre fin des capsules (tokens.css) ; avec « Augmenter le contraste », la barre
+   rangée prend un filet net de 1,5 en --text-2 sous elle. */
 .barre-haut {
   --haut-parent: calc(4px + var(--zone-haut)); --ecart-parent: 0px;
   position: sticky; top: var(--h-bandeau); z-index: 8;
@@ -30,13 +32,13 @@
   margin: calc(-1 * var(--haut-parent)) calc(-1 * (var(--marge) + var(--zone-droite)))
           calc(var(--haut-parent) - var(--zone-haut) + 2px - var(--ecart-parent)) calc(-1 * (var(--marge) + var(--zone-gauche)));
   padding: var(--zone-haut) calc(var(--marge) + var(--zone-droite)) 0 calc(var(--marge) + var(--zone-gauche));
-  background: color-mix(in srgb, var(--verre) calc(var(--p-titre) * 100%), var(--bg));
+  background: color-mix(in srgb, var(--verre-barre) calc(var(--p-titre) * 100%), var(--bg));
   -webkit-backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
   backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
 }
 .barre-haut.flottante {
   margin-bottom: calc(var(--haut-parent) - var(--zone-haut) - var(--h-barre-haut) - var(--ecart-parent));
-  background: color-mix(in srgb, var(--verre) calc(var(--p-titre) * 100%), transparent);
+  background: color-mix(in srgb, var(--verre-barre) calc(var(--p-titre) * 100%), transparent);
   pointer-events: none;
 }
 /* Rangée, la barre prend les touchers (rien ne se touche à travers le verre) ; avant, ils passent au grand titre. */
@@ -49,7 +51,8 @@
    --t-corps, « Modifier » commence à 30 + 3,4 --t-corps de l'autre bord, « Enregistré » à 9 + 4 --t-corps ; 36 + 3,5
    --t-corps (92 au moins) les couvre tous. Sur un onglet (.flottante), rien d'autre dans la barre : la marge seule. Sa
    taille s'arrête à 20 px, comme le titre d'une barre d'iOS (le h1, lui, suit le texte) ; plus étroit que trois lettres
-   (le très grand texte), il se tait plutôt que de montrer une ellipse seule. */
+   (le très grand texte), il se tait plutôt que de montrer une ellipse seule ; le grand titre ne s'efface alors pas (grand-titre.js,
+   relecture de la tâche 5) : il passe entier sous la barre, et un titre se voit toujours. */
 .titre-compact {
   --retrait-titre: calc(max(var(--zone-gauche), var(--zone-droite)) + max(92px, calc(36px + 3.5 * var(--t-corps))));
   container: titre-compact / inline-size;
@@ -61,7 +64,8 @@
 @container titre-compact (max-width: 3em) { .titre-compact > span { display: none; } }
 /* Un champ qui reçoit le focus (clavier, VoiceOver) ou qu'on fait venir à l'écran s'arrête sous la barre, jamais dessous. */
 html { scroll-padding-top: calc(var(--zone-haut) + var(--h-barre-haut)); }
-/* Le grand titre s'efface entre 14 et 44 px de défilement (--p-grand-titre) : jamais deux titres pleins. */
+/* Le grand titre s'efface entre 14 et 44 px de défilement (--p-grand-titre) : jamais deux titres pleins ; il reste entier quand
+   le titre compact se tait (grand-titre.js). */
 .entete-onglet > .titre-onglet, .entete-pousse > .titre-ecran, .titre-jour h1 { opacity: calc(1 - var(--p-grand-titre)); }
 
 /* En-têtes */
@@ -203,13 +207,16 @@ html:has(.capsule-actions) .bas-flottant { padding-top: calc(var(--h-capsule-act
 /* Le pouce des onglets (v13, spec §3.5 ; barre-onglets.js) : une pilule neutre (--surface-2, comme la maquette) sous l'onglet
    actif, qui glisse au ressort ; les onglets passent dessus. Sa place et sa largeur sont posées par le code. */
 .pouce-onglet { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 28px; background: var(--surface-2); pointer-events: none; }
-/* « Réduire la transparence » : le verre devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » : un
-   contour net de 1,5 en --text-2 autour des capsules de verre (la maquette, §14 du skill apple-design). */
+/* « Réduire la transparence » : le verre devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » : le
+   verre presque plein (tokens.css), un contour net de 1,5 en --text-2 autour des capsules de verre (la maquette, §14 du skill
+   apple-design), un filet sous la barre du haut rangée. La rangée d'actions et la feuille ont les leurs dans ecrans.css, après
+   leurs règles (tâche 5 : ici, la rangée d'actions gardait son flou, sa règle d'ecrans.css venant après, de même poids). */
 @media (prefers-reduced-transparency: reduce) {
-  .barre-haut, .onglets, .actions-flottantes :is(.action-bande, .fab) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .barre-haut, .onglets { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  .onglets, .actions-flottantes :is(.action-bande:not(.moment), .fab) { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
+  .onglets { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
+  .app[data-titre-replie] .barre-haut { box-shadow: inset 0 -1.5px 0 var(--text-2); }
 }
 .onglet-icone { display: flex; align-items: center; justify-content: center; }
 .onglet svg { width: 25px; height: 25px; }

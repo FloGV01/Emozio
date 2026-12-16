@@ -105,28 +105,181 @@ export const motsInterdits = (page) => page.evaluate(() => {
 
 // Ce qui a bougé depuis le contrôle d'avant, écouté dès le chargement : `stabiliser` attend la fin des animations finies, qu'on ne
 // verrait donc plus au moment de regarder. Le CSS le dit par ses événements ; une animation lancée par le code n'en a pas.
+// v13 (tâche 5 ; spec §3.5) : avec « Réduire les animations », la feuille arrive et part en fondu court (ui/animer.js,
+// jouerFondu) : l'opacité seule, 200 ms au plus, rien ne glisse ni ne change de taille. Une telle animation, lancée par le code,
+// est admise : elle est notée à part (window.__fondus), jamais comme un mouvement. Tout le reste en est un : une animation ou une
+// transition CSS (base.css les coupe toutes), une animation du code qui touche autre chose que l'opacité, ou plus longue.
 export const ecouterMouvements = (page) => page.addInitScript(() => {
   window.__mouvements = [];
+  window.__fondus = [];
   const noter = (quoi, el) => window.__mouvements.push(`${quoi} de ${el.getAttribute('class')}`);
   for (const type of ['animationstart', 'transitionrun']) {
     document.addEventListener(type, (e) => noter(`${type} ${e.animationName || e.propertyName}`, e.target), true);
   }
   const animer = Element.prototype.animate;
   Element.prototype.animate = function animate(...args) {
-    noter('animate()', this);
-    return animer.apply(this, args);
+    const a = animer.apply(this, args);
+    const timing = a.effect.getTiming();
+    const proprietes = new Set(a.effect.getKeyframes().flatMap((image) => Object.keys(image)));
+    ['offset', 'computedOffset', 'easing', 'composite'].forEach((p) => proprietes.delete(p));
+    const fondu = proprietes.size === 1 && proprietes.has('opacity') && Number(timing.duration) <= 200 && Number(timing.iterations) === 1;
+    if (fondu) window.__fondus.push(`fondu de ${this.getAttribute('class')} en ${timing.duration} ms`);
+    else noter('animate()', this);
+    return a;
   };
 });
 
-// Ce qui bouge : ce qui a bougé depuis le contrôle d'avant (ci-dessus), toute animation ou transition en cours, et un disque du
-// souffle qui n'est pas à sa taille fixe.
+// Ce qui bouge : ce qui a bougé depuis le contrôle d'avant (ci-dessus), toute animation ou transition en cours (sauf un fondu
+// court admis, ci-dessus : l'opacité seule, 200 ms au plus, lancé par le code), et un disque du souffle qui n'est pas à sa
+// taille fixe.
 export const mouvements = (page) => page.evaluate(() => {
   const fautes = (window.__mouvements || []).splice(0);
-  fautes.push(...document.getAnimations().map((a) => `animation ${a.animationName || a.transitionProperty || ''} de ${a.effect.target && a.effect.target.className}`));
+  const fondu = (a) => {
+    if (a.animationName !== undefined || a.transitionProperty !== undefined) return false;
+    const proprietes = new Set(a.effect.getKeyframes().flatMap((image) => Object.keys(image)));
+    ['offset', 'computedOffset', 'easing', 'composite'].forEach((p) => proprietes.delete(p));
+    const t = a.effect.getTiming();
+    return proprietes.size === 1 && proprietes.has('opacity') && Number(t.duration) <= 200 && Number(t.iterations) === 1;
+  };
+  fautes.push(...document.getAnimations().filter((a) => !fondu(a))
+    .map((a) => `animation ${a.animationName || a.transitionProperty || ''} de ${a.effect.target && a.effect.target.className}`));
   const disque = document.querySelector('.disque-souffle');
   if (disque && getComputedStyle(disque).transform !== 'matrix(0.8, 0, 0, 0.8, 0, 0)') fautes.push(`disque du souffle : ${getComputedStyle(disque).transform}`);
   return fautes;
 });
+
+// ---------- Le texte sur le verre (v13, tâche 5 ; spec §3.4 et §5.2) ----------
+// Ce qui se lit sur du verre : la barre du haut, les capsules du bas (posées dans .bas-flottant, sur son dégradé) et la rangée
+// d'actions d'Aujourd'hui. Leur fond n'est pas un ancêtre opaque, contrastesFaibles ne le voit pas : c'est le verre, et ce qui
+// défile dessous, au travers. On pose donc sous le verre, sur tout l'écran, un aplat de `fond` (un voile fixe, au-dessus du
+// contenu, sous la barre du haut et les capsules), et on compare deux captures : avec le texte et les icônes du verre, puis sans
+// (rendus transparents). Les pixels qui changent sont leur encre ; sous chacun, la seconde capture donne ce qu'on voit à travers
+// le verre, avec tout ce qui est peint entre le contenu et le texte (le dégradé du bas, le pouce d'un onglet, l'aplat de
+// « Émotion », un contour). Le contraste d'un texte (4,5:1), ou d'une icône (3:1, WCAG 1.4.11), est pris sur le pire de ces
+// pixels, sa couleur fondue selon son alpha et l'opacité de ses ancêtres. Le flou n'y change rien : sous un aplat uniforme, il
+// rend le même aplat (et WebKit sans écran ne le peint pas ; sonde de la tâche 5).
+// `fonds` : les aplats posés tour à tour (le plus clair et le plus sombre que le contenu peut faire passer dessous : le blanc et
+// le noir les bornent tous). Sous un voile (une feuille, une confirmation), rien n'est mesuré. La capture glisse une feuille de
+// style dans la page (WebKit) : la CSP la refuse, et les gardes y verraient une erreur ; le test qui l'appelle passe outre
+// (test.use({ bypassCSP: true })). Rend les fautes, en texte.
+export const VERRES = '.barre-haut, .bas-flottant, .actions-flottantes';
+export async function contrastesSurVerre(page, fonds) {
+  const textes = await page.evaluate((sel) => {
+    const rgba = (c) => {
+      const m = /rgba?\(([^)]+)\)/.exec(c || '');
+      if (!m) return null;
+      const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    };
+    const opacite = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+    // Ce qui se voit d'une boîte : dans l'écran, dans sa capsule de verre (une icône de 1,2 em, en très grand texte, dépasse la
+    // capsule de 52 sans que son trait en sorte) et dans chaque ancêtre qui coupe ce qui dépasse (un libellé coupé d'une ellipse :
+    // la boîte de son texte entier passerait sur l'anneau de « Émotion »).
+    const VERRE_DE = '.barre-haut, .onglets, .actions-flottantes .action-bande, .actions-flottantes .fab';
+    const visibleDe = (el, r, icone) => {
+      let [g, h, d, b] = [Math.max(0, r.left), Math.max(0, r.top), Math.min(innerWidth, r.right), Math.min(innerHeight, r.bottom)];
+      const capsule = el.closest(VERRE_DE);
+      for (let p = el; p; p = p.parentElement) {
+        if (p === capsule || ((p !== el || !icone) && getComputedStyle(p).overflowX !== 'visible')) {
+          const q = p.getBoundingClientRect();
+          [g, h, d, b] = [Math.max(g, q.left), Math.max(h, q.top), Math.min(d, q.right), Math.min(b, q.bottom)];
+        }
+        if (p === capsule) break;
+      }
+      return d - g >= 1 && b - h >= 1 ? { g, h, d, b } : null;
+    };
+    const vus = [];
+    // Sous une feuille ou une confirmation, le verre est inerte, éteint par le voile : rien ne s'y lit.
+    if (document.querySelector('.voile')) return vus;
+    for (const verre of document.querySelectorAll(sel)) {
+      for (const el of [verre, ...verre.querySelectorAll('*')]) {
+        if (el.closest('.visuellement-cache, [hidden]')) continue;
+        if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        const icone = el.tagName.toLowerCase() === 'svg';
+        const noeuds = icone ? [] : [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.data.trim());
+        if (!icone && !noeuds.length) continue;
+        if (!icone && el.closest('svg')) continue;
+        const plage = document.createRange();
+        const boites = icone ? [el.getBoundingClientRect()] : noeuds.flatMap((n) => { plage.selectNodeContents(n); return [...plage.getClientRects()]; });
+        const zones = boites.map((r) => visibleDe(el, r, icone)).filter(Boolean);
+        const c = rgba(getComputedStyle(el).color);
+        if (!zones.length || !c) continue;
+        const alpha = c[3] * opacite(el);
+        if (alpha < 0.05) continue;
+        const nom = icone ? `icône de ${(el.closest('a, button') || el).textContent.trim().slice(0, 30) || el.parentElement.className}`
+          : noeuds.map((n) => n.data.trim()).join(' ').slice(0, 30);
+        vus.push({ nom: `${nom} (${el.tagName.toLowerCase()}.${String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className).split(' ').join('.')})`, icone, couleur: c.slice(0, 3), alpha, zones });
+      }
+    }
+    return vus;
+  }, VERRES);
+  if (!textes.length) return [];
+  const fautes = [];
+  for (const fond of fonds) {
+    // Deux captures sur l'aplat : avec le texte du verre, puis sans (transparent). Les pixels qui changent sont l'encre des
+    // lettres et des icônes ; sous chacun, la seconde capture donne ce qu'on voit à travers le verre.
+    await page.evaluate((f) => {
+      const voile = document.createElement('div');
+      voile.className = 'essai-fond-sous-verre';
+      voile.style.cssText = `position: fixed; inset: 0; z-index: 7; pointer-events: none; background: ${f};`;
+      document.body.append(voile);
+    }, fond);
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const avec = await page.screenshot({ scale: 'css', caret: 'initial' });
+    await page.evaluate((sel) => {
+      const feuille = document.styleSheets[0];
+      feuille.insertRule(`:is(${sel}), :is(${sel}) * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }`, feuille.cssRules.length);
+      window.__regleVerre = feuille.cssRules[feuille.cssRules.length - 1];
+    }, VERRES);
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const sans = await page.screenshot({ scale: 'css', caret: 'initial' });
+    const mesures = await page.evaluate(async ([b64, vus]) => {
+      document.querySelector('.essai-fond-sous-verre').remove();
+      const feuille = document.styleSheets[0];
+      const i = [...feuille.cssRules].indexOf(window.__regleVerre);
+      if (i >= 0) feuille.deleteRule(i);
+      const lire = async (b) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const toile = document.createElement('canvas');
+        [toile.width, toile.height] = [image.width, image.height];
+        const k = toile.getContext('2d');
+        k.drawImage(image, 0, 0);
+        return { l: image.width, h: image.height, px: k.getImageData(0, 0, image.width, image.height).data };
+      };
+      const [encre, fond] = [await lire(b64[0]), await lire(b64[1])];
+      const lin = (v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+      const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      return vus.map((v) => {
+        const mesurer = (pas, seulEncre) => {
+          let pire = { contraste: Infinity, dessous: null, encre: 0 };
+          for (const z of v.zones) {
+            for (let y = Math.floor(z.h); y < Math.ceil(z.b) && y < fond.h; y += pas) {
+              for (let x = Math.floor(z.g); x < Math.ceil(z.d) && x < fond.l; x += pas) {
+                const o = 4 * (y * fond.l + x);
+                if (seulEncre && Math.max(...[0, 1, 2].map((n) => Math.abs(encre.px[o + n] - fond.px[o + n]))) < 2) continue;
+                pire.encre += 1;
+                const dessous = [fond.px[o], fond.px[o + 1], fond.px[o + 2]];
+                const vu = v.couleur.map((c, n) => v.alpha * c + (1 - v.alpha) * dessous[n]);
+                const r = ratio(vu, dessous);
+                if (r < pire.contraste) pire = { ...pire, contraste: r, dessous };
+              }
+            }
+          }
+          return pire;
+        };
+        // Sans encre visible (un texte de la couleur exacte de ce qui est dessous), toute sa boîte compte.
+        const m = mesurer(1, true);
+        return { nom: v.nom, icone: v.icone, ...(m.encre ? m : mesurer(2, false)) };
+      });
+    }, [[avec.toString('base64'), sans.toString('base64')], textes]);
+    for (const m of mesures) {
+      const seuil = m.icone ? 3 : 4.5;
+      if (m.dessous && m.contraste < seuil) fautes.push(`sur ${fond} : ${m.nom} : ${m.contraste.toFixed(2)}:1 sur rgb(${m.dessous.join(', ')})`);
+    }
+  }
+  return fautes;
+}
 
 // ---------- L'accent, à sa place (v12, spec §5.3, §5.5 et §5.6 ; point de vigilance 3 ; le vert en v12, le bleu pétrole en v12.1, le citron en v13) ----------
 // Trois contrôles (et, depuis la v12.0.1, celui des couleurs des familles, plus bas), qui lisent les styles calculés de l'écran

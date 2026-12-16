@@ -80,11 +80,13 @@ test('v13 : la base et l\'accent de la palette A, aux valeurs exactes du tableau
   assert.deepEqual(['barre', 'desactive', 'piste', 'rond', 'donnee-1', 'donnee-2', 'donnee-3'].map((n) => sombre[n]),
     ['#0c3428', '#456156', '#0e3b2e', '#134a3a', '#2a5245', '#738f82', '#d4e1d4']);
   // Les nouveaux jetons : l'anneau d'un aplat de citron (sapin en clair, transparent en sombre, où le citron tient seul), le
-  // focus, le verre, l'ombre et le voile.
-  assert.deepEqual(['anneau-choix', 'anneau-epaisseur', 'focus', 'verre', 'verre-epais', 'verre-bord', 'ombre', 'scrim'].map((n) => clair[n]),
-    ['#0e3b2e', '2px', '#0e3b2e', 'rgba(253, 254, 252, .70)', 'rgba(253, 254, 252, .84)', 'rgba(255, 255, 255, .70)', '0 10px 30px rgba(14, 59, 46, .16)', 'rgba(14, 59, 46, .34)']);
-  assert.deepEqual(['anneau-choix', 'anneau-epaisseur', 'focus', 'verre', 'verre-epais', 'verre-bord', 'ombre', 'scrim'].map((n) => sombre[n]),
-    ['transparent', '2px', '#c6f36b', 'rgba(10, 44, 34, .66)', 'rgba(10, 44, 34, .82)', 'rgba(255, 255, 255, .10)', '0 10px 30px rgba(0, 0, 0, .55)', 'rgba(0, 0, 0, .55)']);
+  // focus, le verre, l'ombre et le voile. Tâche 5 : le verre de la barre du haut (--verre-barre), plus dense que le verre fin
+  // (90 % en clair, 72 % en sombre) : le texte de la barre y garde 4,5:1 du blanc au noir (tokens.css ; v7-controle.spec.js).
+  const NOUVEAUX = ['anneau-choix', 'anneau-epaisseur', 'focus', 'verre', 'verre-epais', 'verre-barre', 'verre-bord', 'ombre', 'scrim'];
+  assert.deepEqual(NOUVEAUX.map((n) => clair[n]),
+    ['#0e3b2e', '2px', '#0e3b2e', 'rgba(253, 254, 252, .70)', 'rgba(253, 254, 252, .84)', 'rgba(253, 254, 252, .90)', 'rgba(255, 255, 255, .70)', '0 10px 30px rgba(14, 59, 46, .16)', 'rgba(14, 59, 46, .34)']);
+  assert.deepEqual(NOUVEAUX.map((n) => sombre[n]),
+    ['transparent', '2px', '#c6f36b', 'rgba(10, 44, 34, .66)', 'rgba(10, 44, 34, .82)', 'rgba(10, 44, 34, .72)', 'rgba(255, 255, 255, .10)', '0 10px 30px rgba(0, 0, 0, .55)', 'rgba(0, 0, 0, .55)']);
   // Ne pas appeler un jeton --anneau : le nom est celui du focus des écrans de l'émotion (.moment-plein, ecrans.css).
   assert.equal(clair.anneau, undefined);
   // Les alias : déclarés une fois, sur la racine, et jamais redéfinis en sombre (ils y suivent l'accent du thème).

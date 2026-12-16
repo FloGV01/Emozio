@@ -66,9 +66,14 @@
   /* Le focus du clavier (:focus-visible, un champ au focus) : sapin en clair, citron en sombre. */
   --focus: #0e3b2e;
   /* Le verre (spec §3.4, tâche 2) : fin (70 %) et épais (84 %) en clair, 66 % et 82 % en sombre, un liseré, une ombre portée
-     et le voile d'une feuille ou d'une confirmation. */
+     et le voile d'une feuille ou d'une confirmation. Tâche 5 : la barre du haut rangée a son verre à elle, plus dense (90 % en
+     clair, 72 % en sombre) : le texte s'y pose à même le verre, sans le dégradé des capsules du bas, et doit garder 4,5:1 sur
+     tout ce qui défile dessous, du blanc au noir. Sur le verre fin, « ‹ Retour » (--accent-texte) n'avait que 3,19:1 en clair
+     au-dessus du sapin (#0e3b2e, 2,71 au-dessus du noir) et 3,93:1 en sombre au-dessus du blanc ; à 90 % en clair, 4,78 et
+     4,57 ; à 72 % en sombre, 4,78 au-dessus du blanc (contrôle « le texte sur le verre », v7-controle.spec.js). */
   --verre: rgba(253, 254, 252, .70);
   --verre-epais: rgba(253, 254, 252, .84);
+  --verre-barre: rgba(253, 254, 252, .90);
   --verre-bord: rgba(255, 255, 255, .70);
   --ombre: 0 10px 30px rgba(14, 59, 46, .16);
   --scrim: rgba(14, 59, 46, .34);
@@ -271,6 +276,7 @@
     --focus: #c6f36b;
     --verre: rgba(10, 44, 34, .66);
     --verre-epais: rgba(10, 44, 34, .82);
+    --verre-barre: rgba(10, 44, 34, .72);
     --verre-bord: rgba(255, 255, 255, .10);
     --ombre: 0 10px 30px rgba(0, 0, 0, .55);
     --scrim: rgba(0, 0, 0, .55);
@@ -323,15 +329,23 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --duree: 0ms; --duree-anim: 0ms; --duree-glisse: 0ms; }
 }
-/* « Réduire la transparence » (spec v13 §3.5) : le verre devient le fond de la page, dans les deux thèmes (le flou est
-   retiré dans composants.css et ecrans.css). */
-@media (prefers-reduced-transparency: reduce) {
-  :root { --verre: var(--bg); --verre-epais: var(--bg); }
-}
 /* « Augmenter le contraste » (spec v13 §3.3) : l'anneau d'un aplat passe à 3 px, à la couleur du texte, dans les deux thèmes.
-   Les écrans de l'émotion et « Réveil la nuit » gardent le leur, transparent (ils le redéclarent). */
+   Les écrans de l'émotion et « Réveil la nuit » gardent le leur, transparent (ils le redéclarent). Tâche 5 (spec §3.5) : le
+   verre devient presque plein, le fond de la page à 95 % (dans les deux thèmes : color-mix suit --bg), et les capsules prennent
+   un contour net (composants.css, ecrans.css). Avant « Réduire la transparence », qui l'emporte quand les deux sont allumés. */
 @media (prefers-contrast: more) {
-  :root { --anneau-choix: var(--text); --anneau-epaisseur: 3px; }
+  :root {
+    --anneau-choix: var(--text); --anneau-epaisseur: 3px;
+    --verre: color-mix(in srgb, var(--bg) 95%, transparent);
+    --verre-epais: color-mix(in srgb, var(--bg) 95%, transparent);
+    --verre-barre: color-mix(in srgb, var(--bg) 95%, transparent);
+  }
+}
+/* « Réduire la transparence » (spec v13 §3.5) : le verre devient le fond de la page, dans les deux thèmes (le flou est
+   retiré dans composants.css et ecrans.css). Le WebKit des tests (Safari 26) ne connaît pas cette requête (sonde de la tâche
+   5) : un navigateur qui l'ignore garde le verre ; les tests l'émulent (v13-design.spec.js). */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --verre: var(--bg); --verre-epais: var(--bg); --verre-barre: var(--bg); }
 }
 /* Un écran noir dans les deux thèmes : « Réveil la nuit » (v10, spec §5.2), dont le noir sert à ne pas éclairer la chambre.
    Les jetons de base y gardent le noir neutre du thème sombre de la v12, sans la teinte pétrole de la v12.1 (spec v12.1

@@ -792,6 +792,15 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .actions-flottantes .fab svg { width: 1.2em; height: 1.2em; flex: none; }
 /* Palier mesuré dans WebKit (e2e « grand texte ») : « Moment difficile » ne garde que son icône, dans un carré de 48, comme
    en v11 (l'icône seule et ses marges ne faisaient que 40 de large, sous la cible de 44 : relecture de la tâche 4). */
+/* « Réduire la transparence » : le verre épais devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » :
+   le verre presque plein (tokens.css) et un contour net de 1,5 en --text-2, sauf sur l'aplat de « Émotion », qui a son anneau
+   (tâche 5 ; ici, après la règle des capsules : dans composants.css, de même poids, elles gardaient leur flou). */
+@media (prefers-reduced-transparency: reduce) {
+  .actions-flottantes :is(.action-bande, .fab) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .actions-flottantes :is(.action-bande:not(.moment), .fab) { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
+}
 @container bande (max-width: 20.9em) {
   .actions-flottantes .action-bande.moment-difficile { width: auto; min-width: var(--cible-grille); padding: 0 10px; justify-content: center; }
   .actions-flottantes .moment-difficile .libelle-action { display: none; }
@@ -878,6 +887,15 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
      ombre ne fait ni défiler ni bouger la mise en page. Au repos, elles sont sous le bas de l'écran. */
   box-shadow: 0 90px 0 var(--surface), 0 180px 0 var(--surface), 0 270px 0 var(--surface), 0 360px 0 var(--surface),
     0 450px 0 var(--surface), 0 540px 0 var(--surface);
+}
+/* « Augmenter le contraste » (tâche 5 ; la maquette) : un contour net de 1,5 en --text-2, en haut et sur les côtés (le bas est
+   au bord de l'écran), ses ombres de prolongement gardées. Elle n'a pas de verre : « Réduire la transparence » n'y change rien. */
+@media (prefers-contrast: more) {
+  .feuille {
+    box-shadow: inset 0 1.5px 0 var(--text-2), inset 1.5px 0 0 var(--text-2), inset -1.5px 0 0 var(--text-2),
+      0 90px 0 var(--surface), 0 180px 0 var(--surface), 0 270px 0 var(--surface), 0 360px 0 var(--surface),
+      0 450px 0 var(--surface), 0 540px 0 var(--surface);
+  }
 }
 .feuille[data-fixe], .feuille-tete { touch-action: none; }
 .poignee { position: absolute; top: 0; left: 50%; width: 72px; height: 18px; margin-left: -36px; touch-action: none; }
