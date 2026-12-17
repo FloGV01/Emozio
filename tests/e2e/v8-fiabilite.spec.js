@@ -74,7 +74,7 @@ test('Q27 · avec les zones sûres de l\'iPhone (47 en haut, 34 en bas, 390 × 8
       // l'écran). v13 (spec §3.4) : la capsule des onglets, de 64, flotte 22 au-dessus du bas (la barre d'accueil, 34, moins 12) ;
       // la rangée d'actions, 10 au-dessus d'elle (collée jusqu'à la v12.1, la barre de 50 + 34 jusqu'en bas).
       expect(g.contenu, quoi).toBeGreaterThanOrEqual(47);
-      expect(g.entete, `${quoi} : l'en-tête sous l'encoche`).toBeGreaterThanOrEqual(47);
+      expect(Math.round(g.entete), `${quoi} : l'en-tête juste sous l'encoche`).toBe(47);
       expect(Math.round(g.onglets[0] - g.bande[1]), quoi).toBe(10);
       expect([Math.round(g.onglets[1] - g.onglets[0]), Math.round(844 - g.onglets[1])], quoi).toEqual([64, 34 - 12]);
       expect(await margeAFondDePage(page), `${quoi} : la dernière carte au-dessus de la bande, la page défilée`).toBeGreaterThanOrEqual(0);

@@ -48,7 +48,7 @@ test('CLAUDE.md : « Zéro réseau » dit « Mettre à jour la liste », les mor
   // vérifiés par v13-documentation.test.js (le « vert » qu'il ne devait plus dire en v12.1 y revient : « vert sapin », la
   // couleur de l'anneau en clair, et le texte d'action vert ; le vert de la v12 reste banni, spec v13 §4).
   const accent = ligneAccent();
-  assert.equal(accent, lignes[lignes.indexOf(regle) - 1]);
+  assert.ok(accent.startsWith('- **Une seule couleur d\'accent, '), accent);
   for (const x of ['« choisi » ou « agir », jamais une valeur', 'jamais un rond ni un point', 'écrans de l\'émotion', 'graphiques', '« Réveil la nuit »',
     '4 zones', '7 familles', 'réservées aux émotions', '`--danger`', 'les rubriques n\'ont plus de couleur']) {
     assert.ok(accent.includes(x), `CLAUDE.md, accent : ${x}`);

@@ -221,7 +221,8 @@
   --haut-actions: calc(var(--haut-onglets) + var(--ecart-capsules) + var(--h-capsule-actions));
   --reserve-onglets: calc(var(--haut-onglets) + var(--fondu-bas));
   --reserve-actions: calc(var(--haut-actions) + var(--fondu-bas));
-  /* La barre du haut (v13, grand-titre.js) : 44 sous la zone sûre du haut. Les trois suivantes sont posées par le JS sur
+  /* La barre du haut (v13, grand-titre.js) : 44 sous la zone sûre du haut ; avec « ‹ Retour », elle grandit en très grand texte
+     (composants.css, html:has(.barre-haut > .barre-retour)). Les trois suivantes sont posées par le JS sur
      .app, à ces valeurs tant qu'il ne l'a pas fait : la hauteur du bandeau « Nouvelle version prête » (bandeau-maj.js),
      l'effacement du grand titre et le verre de la barre, de 0 à 1 (grand-titre.js). */
   --h-barre-haut: 44px;

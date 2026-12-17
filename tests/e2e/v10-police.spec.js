@@ -33,7 +33,8 @@ const bullesZones = (page) => page.getByRole('region', { name: 'Tes zones' }).ge
 const TAILLES = [17, 19, 21, 23, 28, 33, 40, 47, 53];
 const texteA = (page, taille) => page.evaluate((x) => { document.documentElement.style.fontSize = `${x}px`; }, taille);
 // Les libellés de `selecteur` : chaque ligne sur une ligne, dans le disque, l'interligne qui suit le corps, le corps jamais sous
-// celui du texte par défaut. Les libellés se réajustent au rendu de l'écran, qui vient d'être ouvert à cette taille.
+// celui du texte par défaut. Les libellés se réajustent au rendu de l'écran, qui vient d'être ouvert à cette taille :
+// corpsEtLignes attend cet ajustement.
 const libellesTiennent = async (page, selecteur, nbLignes, corpsMin, contexte) => {
   await page.evaluate(() => document.fonts.ready);
   const mesures = await corpsEtLignes(page, selecteur);
@@ -85,16 +86,24 @@ const controler = async (page, ecran, selecteurs) => {
   }
 };
 const arrondi = (x) => Math.round(parseFloat(x) * 10) / 10;
-// Le corps de chaque libellé des bulles de `selecteur`, et le nombre de lignes de texte de chacune de ses lignes.
-const corpsEtLignes = (page, selecteur) => page.locator(`${selecteur} .etiquette-bulle`).evaluateAll((es) => es.map((e) => ({
-  corps: parseFloat(getComputedStyle(e).fontSize),
-  interligne: parseFloat(getComputedStyle(e).lineHeight),
-  lignes: [...e.querySelectorAll('.ligne-bulle')].map((l) => {
-    const plage = document.createRange();
-    plage.selectNodeContents(l);
-    return new Set([...plage.getClientRects()].map((q) => Math.round(q.top))).size;
-  }),
-})));
+// Les libellés des quatre bulles s'ajustent dans un effet, donc juste après le premier affichage (quatre-bulles.js) : une mesure
+// prise aussitôt pouvait tomber avant (l'ajustement retardé de 120 ms : « Énergie haute : hors de sa bulle »). L'ajustement
+// pose toujours le corps des quatre (mesures.js, « uniforme »), même quand il n'a rien à réduire : c'est ce qu'on attend.
+const ajustes = (page, selecteur) => expect.poll(() => page.locator(`${selecteur} .etiquette-bulle`).evaluateAll((es) => es.map((e) => e.style.fontSize !== '')),
+  { message: `${selecteur} : les quatre libellés ajustés` }).toEqual([true, true, true, true]);
+// Le corps de chaque libellé des bulles de `selecteur`, une fois ajusté, et le nombre de lignes de texte de chacune de ses lignes.
+const corpsEtLignes = async (page, selecteur) => {
+  await ajustes(page, selecteur);
+  return page.locator(`${selecteur} .etiquette-bulle`).evaluateAll((es) => es.map((e) => ({
+    corps: parseFloat(getComputedStyle(e).fontSize),
+    interligne: parseFloat(getComputedStyle(e).lineHeight),
+    lignes: [...e.querySelectorAll('.ligne-bulle')].map((l) => {
+      const plage = document.createRange();
+      plage.selectNodeContents(l);
+      return new Set([...plage.getClientRects()].map((q) => Math.round(q.top))).size;
+    }),
+  })));
+};
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 9, 15, 21, 0) });

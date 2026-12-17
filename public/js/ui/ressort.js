@@ -102,6 +102,13 @@ export const projeter = (v, d = 0.998) => ((v / 1000) * d) / (1 - d);
 
 // L'élastique : un dépassement o (px) au-delà d'une limite, freiné ; borné par la dimension `dim`, de même signe que o.
 export const elastique = (o, dim, c = 0.55) => (o * dim * c) / (dim + c * Math.abs(o));
+// Son inverse exact : le dépassement (px) que l'élastique affiche à la position y, de même signe. Une feuille rattrapée pendant
+// qu'elle revient repart de là : sinon l'élastique freinait une seconde fois la position affichée, et elle sautait. L'élastique
+// n'atteint jamais `dim` ; une position qui y serait (la feuille raccourcie entre-temps) est ramenée juste avant.
+export const inverseElastique = (y, dim, c = 0.55) => {
+  const a = Math.min(Math.abs(y), dim * 0.999);
+  return (Math.sign(y) * a * dim) / (c * (dim - a));
+};
 
 // La vitesse au lâcher (px/s), d'après les mesures [[instant en ms, position en px], …] prises pendant le geste : sur les
 // `fenetre` dernières ms. Moins de deux mesures récentes (le doigt est resté immobile avant de se lever) : 0, sinon une

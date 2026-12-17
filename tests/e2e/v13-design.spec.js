@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '../aides/gardes.js';
-import { toucher, groupe, viderBase, aller, appPrete, simulerZonesSures } from '../aides/saisie.js';
+import { toucher, groupe, viderBase, aller, appPrete, simulerZonesSures, glisser } from '../aides/saisie.js';
 import { stabiliser, verserControle, ecouterMouvements, mouvements } from '../aides/controle.js';
 import { canaux, jetons } from '../aides/couleurs.js';
 import { vueMoment, bulle, noter, continuer, faisais, activite, loupe, champLoupe, ajouterMot, nomMot, couleurMot, familleMot } from '../aides/emotion.js';
@@ -286,6 +286,84 @@ test('v13 · « Réveil la nuit » garde ses couleurs, en clair et en sombre : n
   }
 });
 
+// Corrections d'après la relecture finale (17/12) : la barre d'état. index.html n'a pas de « apple-mobile-web-app-status-bar-style » :
+// dans l'app installée, c'est iOS qui la peint, à la couleur de theme-color, et non la page. Au-dessus d'un écran plein qui n'a pas le
+// fond de l'app, elle prend le fond de cet écran (parcours.js, useBarreEtat) ; à la sortie, celui de l'app revient. Ici, seule la
+// balise se vérifie : WebKit sans iPhone n'a pas de barre d'état (le rendu est dans docs/recette-iphone.md).
+const metasBarre = (page) => page.locator('meta[name="theme-color"]').evaluateAll((els) => els.map((m) => m.content));
+// La couleur que le thème en cours donne à la barre : celle de la balise dont la requête répond.
+const barreEtat = (page) => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].find((m) => matchMedia(m.getAttribute('media')).matches).content);
+const fondDe = async (loc) => { const c = canaux((await couleurs(loc))[0]); return `#${c.map((n) => n.toString(16).padStart(2, '0')).join('')}`; };
+
+test('v13 · la barre d\'état (theme-color) a le fond de l\'écran : celui des écrans de l\'émotion et de « Réveil la nuit » tant qu\'ils sont ouverts, thème changé en route compris ; celui de l\'app à la sortie, par tous les chemins', async ({ page }) => {
+  const APP = [clair.bg, sombre.bg];
+  const EMOTION = [clair['moment-fond'], sombre['moment-fond']];
+  const NUIT = ['#000000', '#000000'];
+  const id = await page.evaluate(async () => (await window.__carnet.repo.humeurs.creer({ date: '2026-10-15', heure: '18:00', emotion: 'roue:serenite:calme', energie: 'energie:basse' })).id);
+  const moment = page.locator('.moment-plein');
+  const nuit = page.locator('.parcours.ecran-noir');
+  const ouvrir = async (hash, ecran, attendu) => {
+    await aller(page, '#/aujourdhui');
+    await expect(page.locator('.entete-jour')).toBeVisible();
+    expect(await metasBarre(page), `avant ${hash}`).toEqual(APP);
+    await aller(page, hash);
+    await expect(ecran).toBeVisible();
+    expect(await metasBarre(page), hash).toEqual(attendu);
+  };
+  const sorti = async (ecran, quoi) => {
+    await expect(ecran, quoi).toHaveCount(0);
+    expect(await metasBarre(page), quoi).toEqual(APP);
+    expect(await barreEtat(page), quoi).toBe(await fondDe(page.locator('body')));
+  };
+  for (const [schema, autre] of [['light', 'dark'], ['dark', 'light']]) {
+    for (const [hash, ecran, attendu] of [['#/moment', moment, EMOTION], [`#/moment/${id}`, moment, EMOTION], ['#/exercice/reveil-nuit', nuit, NUIT], ['#/crise/reveil-nuit', nuit, NUIT]]) {
+      const quoi = `${schema} · ${hash}`;
+      await page.emulateMedia({ colorScheme: schema });
+      await ouvrir(hash, ecran, attendu);
+      expect(await barreEtat(page), quoi).toBe(await fondDe(ecran));
+      // Le thème change, l'écran ouvert : la barre le suit avec le fond.
+      await page.emulateMedia({ colorScheme: autre });
+      expect(await barreEtat(page), `${quoi}, passé en ${autre}`).toBe(await fondDe(ecran));
+      // Fermé par son bouton.
+      if (ecran === moment) await moment.locator('.verre.gauche').click();
+      else await nuit.getByRole('button', { name: 'Fermer', exact: true }).click();
+      await sorti(ecran, `${quoi}, fermé`);
+      // Le retour du navigateur (le geste du bord de l'écran, dans Safari), puis un lien vers un autre écran.
+      await ouvrir(hash, ecran, attendu);
+      await page.goBack();
+      await sorti(ecran, `${quoi}, retour`);
+      await ouvrir(hash, ecran, attendu);
+      await aller(page, '#/reglages');
+      await sorti(ecran, `${quoi}, vers Réglages`);
+    }
+  }
+  // « Terminer », et le doigt vers la droite sur un relevé rouvert.
+  await ouvrir(`#/moment/${id}`, moment, EMOTION);
+  await page.clock.runFor(500);
+  await moment.getByRole('button', { name: 'Terminer', exact: true }).click();
+  await sorti(moment, 'Terminer');
+  await ouvrir(`#/moment/${id}`, moment, EMOTION);
+  await page.clock.runFor(500);
+  await glisser(page, '.mot-rappel', 140, 6);
+  await page.clock.runFor(500);
+  await sorti(moment, 'le geste de retour');
+  // D'un écran plein à l'autre, sans repasser par l'app : chacun a le sien, et l'app le retrouve après le dernier.
+  await ouvrir('#/moment', moment, EMOTION);
+  await aller(page, '#/crise/reveil-nuit');
+  await expect(nuit).toBeVisible();
+  expect(await metasBarre(page)).toEqual(NUIT);
+  await aller(page, '#/moment');
+  await expect(moment).toBeVisible();
+  expect(await metasBarre(page)).toEqual(EMOTION);
+  // Un exercice qui n'est pas de nuit, un épisode : le fond de l'app, et sa couleur.
+  for (const hash of ['#/exercice/soupir', '#/episode/nouveau']) {
+    await aller(page, hash);
+    await expect(page.locator('.parcours:not(.ecran-noir)')).toBeVisible();
+    expect(await metasBarre(page), hash).toEqual(APP);
+    expect(await barreEtat(page), hash).toBe(await fondDe(page.locator('.parcours')));
+  }
+});
+
 // ---------- Tâche 2 (spec §3.4 ; §2.1 d à g) : le grand titre qui se range, la fin du bandeau d'Aujourd'hui, les capsules ----------
 
 // Le défilement de la fenêtre, puis deux images : la barre lit le défilement à l'image qui suit l'événement scroll
@@ -555,6 +633,83 @@ test('v13 · le titre compact ne passe jamais sur « ‹ Retour » ni sur le cô
   }
 });
 
+// Corrections d'après la relecture finale (17/12) : dès 35 px de texte, « ‹ Retour » fait grandir la barre du haut au-delà de 44
+// px (98 de bas à 40 px, 107 à 47, 114 à 53, zones sûres comprises), et ce qui se cale sous elle la suit : le sélecteur collé de
+// Comprendre, dont le haut des boutons passait dessous sans répondre au toucher, et un contrôle qui reçoit le focus.
+test('v13 · en très grand texte, ce qui se cale sous la barre du haut la suit (17, 40, 47 et 53 px, à 390 et à 375) : le sélecteur de Comprendre, entier et touché, taille changée en route ; un contrôle au focus ; avec le bandeau aussi', async ({ page }) => {
+  test.setTimeout(90000);
+  await simulerZonesSures(page);
+  const { rdv } = await verserControle(page);
+  const taille = (px) => page.evaluate(async (x) => {
+    document.documentElement.style.fontSize = x ? `${x}px` : '';
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  }, px);
+  // Le sélecteur collé, et le bord haut de ses boutons, touché à un pixel du bord.
+  const colle = () => page.evaluate(() => {
+    const barre = document.querySelector('main > .barre-haut').getBoundingClientRect();
+    const s = document.querySelector('.selecteur-periode').getBoundingClientRect();
+    const fautes = [...document.querySelectorAll('.selecteur-periode button')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      const vise = document.elementFromPoint(r.left + r.width / 2, Math.ceil(r.top) + 1);
+      return !vise || !b.contains(vise);
+    }).map((b) => b.textContent);
+    return { barre: Math.round(barre.height * 10) / 10, bas: barre.bottom, ecart: s.top - barre.bottom, fautes };
+  });
+  for (const largeur of [390, 375]) {
+    await page.setViewportSize({ width: largeur, height: 844 });
+    for (const bandeau of [false, true]) {
+      await page.evaluate((b) => window.__carnet.etatApp.maj({ majDisponible: b }), bandeau);
+      for (const route of ['explosions', 'energie', 'rythmes']) {
+        await aller(page, `#/comprendre/${route}`);
+        await expect(page.locator('.selecteur-periode')).toBeVisible();
+        // Assez de page sous lui pour qu'il se colle à toutes les tailles, quelles que soient les données.
+        await page.evaluate(() => {
+          const suite = document.createElement('div');
+          suite.style.cssText = 'flex: none; height: 2500px;';
+          document.querySelector('main').append(suite);
+        });
+        await defiler(page, 1200);
+        // La taille change l'écran ouvert, défilé, sans rechargement (le Centre de contrôle) : en montant, puis en revenant.
+        for (const px of [17, 40, 47, 53, 40, null]) {
+          await taille(px);
+          await defiler(page, px % 2 ? 1200 : 1300);
+          const m = await colle();
+          const quoi = `${largeur} · ${route} · ${px || 'par défaut'}${bandeau ? ' · bandeau' : ''}`;
+          expect(Math.abs(m.ecart), `${quoi} : le sélecteur, juste sous la barre (${JSON.stringify(m)})`).toBeLessThanOrEqual(0.5);
+          expect(m.fautes, `${quoi} : le haut des boutons se touche`).toEqual([]);
+          // Au texte par défaut, rien ne bouge : 44 sous la zone sûre (que le bandeau prend).
+          if (!px || px === 17) expect(m.barre, quoi).toBe(bandeau ? 44 : 91);
+          else expect(m.barre, quoi).toBeGreaterThan((bandeau ? 0 : 47) + 50);
+        }
+      }
+    }
+    await page.evaluate(() => window.__carnet.etatApp.maj({ majDisponible: false }));
+    // Un contrôle plus haut dans la page qui reçoit le focus vient sous la barre, entier, jamais dessous.
+    await aller(page, `#/rdv/${rdv}`);
+    await expect(page.locator('main > .barre-haut .retour')).toBeVisible();
+    for (const px of [17, 40, 47, 53]) {
+      await taille(px);
+      await defiler(page, 100000);
+      const m = await page.evaluate(async () => {
+        const lus = [];
+        for (const el of [...document.querySelectorAll('main button, main input, main textarea, main select')].reverse()) {
+          if (el.closest('.barre-haut') || el.disabled || !el.checkVisibility()) continue;
+          el.focus();
+          // WebKit fait venir le contrôle à l'image suivante.
+          await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+          const bas = document.querySelector('main > .barre-haut').getBoundingClientRect().bottom;
+          lus.push({ nom: (el.getAttribute('aria-label') || el.textContent || el.id).trim().slice(0, 30), sous: bas - el.getBoundingClientRect().top });
+        }
+        return lus;
+      });
+      expect(m.length, 'des contrôles au focus').toBeGreaterThan(10);
+      // À 2 px près : dans un champ de texte, WebKit cale le curseur de saisie, pas la boîte (1,25 au pire ; le défaut, 7 à 23).
+      expect(m.filter((x) => x.sous > 2), `${largeur} · ${px} px : au focus, rien sous la barre`).toEqual([]);
+    }
+    await taille(null);
+  }
+});
+
 test('v13 · Aujourd\'hui sans bandeau : l\'en-tête sur le fond de la page ; la région « Enregistré » annoncée ; un échec d\'écriture se lit sous le titre ; avant 4 h, « Encore jeudi jusqu\'à 4 h. », en clair et en sombre', async ({ page }) => {
   await simulerZonesSures(page);
   const ECHEC = 'Enregistrement impossible pour l\'instant, nouvel essai en cours.';
@@ -758,6 +913,66 @@ test('v13 · le bas d\'écran : la capsule des onglets (64, rayon 32) à 14 du b
       expect(m.trous, quoi).toEqual(['bas', 'bas', 'bas']);
     }
   }
+});
+
+// Corrections d'après la relecture finale (17/12) : hors d'Aujourd'hui, un contrôle atteint au clavier restait caché sous la capsule
+// des onglets (« Mon plan » et « Moment difficile » dans Réglages, « Déclencheur » dans Mes listes). La page lui garde la réserve
+// des capsules (scroll-padding-bottom), comme Aujourd'hui. Dans WebKit, Option + Tab passe par tout ce qui se touche.
+test('v13 · au clavier, aucun contrôle ne reste sous les capsules du bas ni sous la barre du haut : Réglages, Mes listes, une liste, en descendant puis en remontant ; au texte par défaut et à 47 px ; un champ où l\'on écrit, la fenêtre raccourcie, reste au-dessus', async ({ page }) => {
+  test.setTimeout(120000);
+  await simulerZonesSures(page);
+  await verserControle(page);
+  const marge = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+  // 22 du bas, 64 de capsule, 16 de dégradé ; sur Aujourd'hui, la rangée d'actions en plus (10 + 52), qui l'emporte.
+  await aller(page, '#/aujourdhui');
+  await expect(page.locator('.capsule-actions')).toBeVisible();
+  expect(await marge(), 'Aujourd\'hui').toBe('164px');
+  const arret = () => page.evaluate(async () => {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const a = document.activeElement;
+    if (!a || !a.closest('main') || a.closest('.barre-haut')) return null;
+    const r = a.getBoundingClientRect();
+    const [haut, bas] = [document.querySelector('main > .barre-haut').getBoundingClientRect().bottom, document.querySelector('.bas-flottant .onglets').getBoundingClientRect().top];
+    return { nom: (a.getAttribute('aria-label') || a.textContent || a.placeholder || '').trim().slice(0, 30), haut: r.top - haut, bas: bas - r.bottom };
+  });
+  const ECRANS = [['#/reglages', 10], ['#/reglages/listes', 10], ['#/reglages/listes/declencheur', 15]];
+  for (const [px, ecrans] of [[17, ECRANS], [47, ECRANS.slice(0, 2)]]) {
+    for (const [hash, mini] of ecrans) {
+      const quoi = `${hash} · ${px} px`;
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      await aller(page, hash);
+      await expect(page.locator('main h1')).toBeVisible();
+      await expect.poll(() => page.locator('main').locator('a[href], button').count(), quoi).toBeGreaterThan(mini);
+      if (px !== 17) await page.evaluate((x) => { document.documentElement.style.fontSize = `${x}px`; }, px);
+      expect(await marge(), quoi).toBe('102px');
+      const total = await page.locator('main').locator('a[href], button, input, textarea, select').count();
+      for (const touche of ['Alt+Tab', 'Alt+Shift+Tab']) {
+        const vus = [];
+        for (let i = 0; i < total + 8; i++) {
+          await page.keyboard.press(touche);
+          const a = await arret();
+          if (a) vus.push(a);
+        }
+        expect(vus.length, `${quoi} : des contrôles atteints`).toBeGreaterThan(mini);
+        expect(vus.filter((a) => a.haut < -0.5 || a.bas < -0.5), `${quoi} · ${touche}`).toEqual([]);
+      }
+    }
+  }
+  // Un champ du bas de la page, la fenêtre raccourcie comme par le clavier : la ligne qu'on écrit reste au-dessus de la capsule.
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await aller(page, '#/rdv/nouveau');
+  const champ = page.locator('#rdv-compte-rendu');
+  await champ.click();
+  await page.setViewportSize({ width: 390, height: 508 });
+  await page.keyboard.type('un\n\n\nquatre');
+  const saisi = await arret();
+  expect(saisi.bas, `la dernière ligne écrite (${JSON.stringify(saisi)})`).toBeGreaterThanOrEqual(-9);
+  expect(saisi.haut, 'le champ, sous la barre').toBeGreaterThanOrEqual(0);
+  // Dans un parcours, aucune capsule : rien n'est réservé.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await aller(page, '#/episode/nouveau');
+  await expect(page.locator('.bas-flottant')).toHaveCount(0);
+  expect(await marge(), 'un parcours').toBe('auto');
 });
 
 // Le message (toast) se pose 8 au-dessus du haut de la réserve de la page (--reserve-onglets, ou --reserve-actions sur
@@ -970,6 +1185,92 @@ test('v13 · la feuille s\'ouvre au ressort et se tire au doigt : 1:1 vers le ba
   await expect(feuille).toBeVisible();
 });
 
+// Corrections d'après la relecture finale (17/12) : tirée vers le haut puis lâchée, la feuille revient en 300 ms ; reprise avant, elle
+// sautait au premier mouvement (de -78 à -38 px pour 1 px de doigt), l'élastique freinant une seconde fois la position affichée.
+test('v13 · la feuille rattrapée pendant le retour de l\'élastique ne saute pas : elle suit le doigt d\'où elle est, vers le haut comme vers le bas', async ({ page }) => {
+  const { feuille } = await ouvrirPlan(page);
+  for (const tirage of [120, 200]) {
+    for (const sens of [1, -1]) {
+      const m = await feuille.evaluate(async (f, [monte, s]) => {
+        const p = f.querySelector('.poignee');
+        const y = () => new DOMMatrixReadOnly(getComputedStyle(f).transform).m42;
+        const r = p.getBoundingClientRect();
+        const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+        const evenement = (type, dy) => p.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy + dy, bubbles: true }));
+        evenement('pointerdown', 0);
+        for (let d = 20; d <= monte; d += 20) evenement('pointermove', -d);
+        const haut = y();
+        // Tenue, puis lâchée : elle revient sans élan. Reprise à 40 ms de son retour, quelle que soit la charge de la machine.
+        await new Promise((ok) => setTimeout(ok, 120));
+        evenement('pointerup', -monte);
+        for (const a of f.closest('.voile-feuille').getAnimations({ subtree: true })) a.currentTime = 40;
+        const avant = y();
+        evenement('pointerdown', 300);
+        const pris = y();
+        const suivi = [1, 2, 6, 20].map((d) => { evenement('pointermove', 300 + s * d); return y() - pris; });
+        // Plus bas que sa place, elle suit de nouveau le doigt 1:1.
+        evenement('pointermove', 900);
+        const bas = y();
+        evenement('pointermove', 930);
+        const suite = y() - bas;
+        evenement('pointermove', 300);
+        const revenue = y();
+        await new Promise((ok) => setTimeout(ok, 120));
+        evenement('pointerup', 300);
+        return { haut, avant, pris, suivi, bas, suite, revenue };
+      }, [tirage, sens]);
+      const quoi = `${tirage} px, ${sens > 0 ? 'vers le bas' : 'vers le haut'} : ${JSON.stringify(m)}`;
+      expect(m.avant, `en route ; ${quoi}`).toBeLessThan(-20);
+      expect(m.avant, `en route ; ${quoi}`).toBeGreaterThan(m.haut);
+      expect(Math.abs(m.pris - m.avant), `arrêtée là où elle est ; ${quoi}`).toBeLessThan(1);
+      // Freinée par l'élastique : du côté du doigt, jamais plus loin que lui, moins de 1 px pour 1 px.
+      m.suivi.forEach((d, i) => {
+        const doigt = [1, 2, 6, 20][i];
+        expect(d * sens, `${doigt} px de doigt ; ${quoi}`).toBeGreaterThan(0);
+        expect(d * sens, `${doigt} px de doigt ; ${quoi}`).toBeLessThan(doigt);
+      });
+      expect(m.bas, quoi).toBeGreaterThan(0);
+      expect(m.suite, quoi).toBeCloseTo(30, 2);
+      // Le doigt revenu où il l'a prise, elle y est aussi.
+      expect(m.revenue, quoi).toBeCloseTo(m.pris, 1);
+      await finirAnimations(feuille);
+      expect(await translationY(feuille), quoi).toBe(0);
+      await expect(feuille).toBeVisible();
+    }
+  }
+});
+
+// Corrections d'après la relecture finale (17/12) : la tête de la feuille est une poignée. Tirée à la souris (et peut-être au doigt
+// tenu, sur l'iPhone), elle sélectionnait « Mon plan ». Le texte du plan, lui, se sélectionne toujours.
+test('v13 · tirer la feuille par sa tête ne sélectionne pas son titre ; le texte du plan se sélectionne toujours', async ({ page }) => {
+  const { feuille } = await ouvrirPlan(page);
+  const selection = () => page.evaluate(() => String(getSelection()));
+  const r = await feuille.locator('.feuille-tete h2').evaluate((h) => { const b = h.getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2 }; });
+  // À la souris, du titre vers le bas et vers la droite, pas à pas.
+  await page.mouse.move(r.x + 3, r.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(r.x + 3 + i * 7, r.y + i * 3);
+  expect(await translationY(feuille), 'elle est bien tirée').toBe(30);
+  expect(await selection(), 'pendant le geste').toBe('');
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await finirAnimations(feuille);
+  expect(await selection(), 'après le lâcher').toBe('');
+  await expect(feuille).toBeVisible();
+  await page.mouse.dblclick(r.x + 12, r.y);
+  expect(await selection(), 'deux touchers sur le titre').toBe('');
+  const mot = await feuille.getByText('je sors marcher').evaluate((p) => {
+    const plage = document.createRange();
+    const noeud = [...p.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.data.includes('marcher')) || p.firstChild;
+    const i = noeud.data.indexOf('marcher');
+    plage.setStart(noeud, i); plage.setEnd(noeud, i + 7);
+    const b = plage.getBoundingClientRect();
+    return [b.left + b.width / 2, b.top + b.height / 2];
+  });
+  await page.mouse.dblclick(...mot);
+  expect((await selection()).trim(), 'le texte du plan').toBe('marcher');
+});
+
 // Mon plan est lu dans la base après l'ouverture : la feuille s'ouvre courte (sa tête), puis grandit en route. Mesuré avant
 // le correctif : partie pour 98 px de course, elle prenait d'un coup 224 px de haut, son haut bondissait de 200 px en une image.
 test('v13 · la feuille dont le contenu arrive pendant qu\'elle s\'ouvre (Mon plan, lu dans la base) monte d\'un seul mouvement : partie de sous l\'écran, son haut ne bondit jamais ; tenue au doigt, elle ne bouge pas, et lâchée, elle s\'ouvre', async ({ page }) => {
@@ -1047,6 +1348,64 @@ test('v13 · la feuille dont le contenu arrive pendant qu\'elle s\'ouvre (Mon pl
   await finirAnimations(page.locator('.voile-feuille'));
   await expect(feuille, 'restée ouverte').toHaveCount(1);
   expect(await translationY(feuille)).toBe(0);
+
+  // Au-dessus de sa place quand le contenu arrive, tirée vers le haut ou rattrapée pendant qu'elle en revient : immobile aussi, puis
+  // elle suit le doigt de là, 1 px pour 1 px. La position affichée y est freinée par l'élastique, pas le chemin du doigt ; mesuré
+  // avant le correctif : comptés l'un pour l'autre, elle sautait de 80 px au mouvement suivant.
+  for (const reprise of [false, true]) {
+    await page.keyboard.press('Escape');
+    await expect(feuille).toHaveCount(0);
+    const m = await bouton.evaluate(async (b, reprendre) => {
+      const meta = window.__carnet.repo.meta;
+      const lire = meta.lire;
+      const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      // Le plan n'arrive que quand on le laisse arriver : le doigt est alors posé, quelle que soit la machine.
+      let liberer;
+      const retenu = new Promise((ok) => { liberer = ok; });
+      meta.lire = async (cle) => { const v = await lire.call(meta, cle); if (cle === 'monPlan') await retenu; return v; };
+      b.click();
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const f = document.querySelector('.feuille');
+      const p = f.querySelector('.poignee');
+      const animations = () => f.closest('.voile-feuille').getAnimations({ subtree: true });
+      for (const a of animations()) a.finish();
+      await attendre(50);
+      const y = () => new DOMMatrixReadOnly(getComputedStyle(f).transform).m42;
+      const r = p.getBoundingClientRect();
+      const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+      const evenement = (type, dy) => p.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: cx, clientY: cy + dy, bubbles: true }));
+      evenement('pointerdown', 0);
+      for (let d = 20; d <= 120; d += 20) evenement('pointermove', -d);
+      if (reprendre) {
+        // Tenue, puis lâchée : elle revient sans élan. Reprise à 40 ms de son retour.
+        await attendre(120);
+        evenement('pointerup', -120);
+        for (const a of animations()) a.currentTime = 40;
+        evenement('pointerdown', -120);
+      }
+      const releve = () => ({ y: y(), haut: f.getBoundingClientRect().top, hauteur: f.offsetHeight });
+      const avant = releve();
+      liberer();
+      await attendre(300);
+      const apres = releve();
+      const suivi = [1, 2, 20].map((d) => { evenement('pointermove', -120 + d); return y() - apres.y; });
+      evenement('pointermove', -120);
+      const revenue = y();
+      await attendre(120);
+      evenement('pointerup', -120);
+      meta.lire = lire;
+      return { avant, apres, suivi, revenue };
+    }, reprise);
+    const quoi = `${reprise ? 'rattrapée' : 'tirée vers le haut'} : ${JSON.stringify(m)}`;
+    expect(m.avant.y, `au-dessus de sa place ; ${quoi}`).toBeLessThan(-20);
+    expect(m.apres.hauteur, `le plan est arrivé sous le doigt ; ${quoi}`).toBeGreaterThan(m.avant.hauteur + 100);
+    expect(Math.abs(m.apres.haut - m.avant.haut), `immobile sous le doigt ; ${quoi}`).toBeLessThan(1);
+    m.suivi.forEach((d, i) => expect(d, `${[1, 2, 20][i]} px de doigt ; ${quoi}`).toBeCloseTo([1, 2, 20][i], 1));
+    expect(m.revenue, `le doigt revenu ; ${quoi}`).toBeCloseTo(m.apres.y, 1);
+    await finirAnimations(page.locator('.voile-feuille'));
+    await expect(feuille, `restée ouverte ; ${quoi}`).toHaveCount(1);
+    expect(await translationY(feuille), quoi).toBe(0);
+  }
 });
 
 test('v13 · la feuille : Échap, « Fermer » et un toucher hors d\'elle la ferment toujours (au ressort, sans rien laisser toucher pendant sa sortie), le focus revient ; en mouvement réduit, un fondu court, aucune animation de transformation', async ({ page }) => {
@@ -1411,11 +1770,13 @@ test('v13 · le retour à l\'appui : au doigt, après un petit délai, l\'élém
   await leverDoigt(bureau);
   expect(['presse', 'relache']).toContain((await appui(bureau))[0]);
   await expect.poll(async () => (await appui(bureau))[0]).toBe(null);
-  // Le doigt bouge de plus de 10 px (un défilement commence) : rien.
-  await poserDoigt(bureau);
+  // Le doigt bouge de plus de 10 px (un défilement commence) : rien. Posé et bougé d'un seul appel : entre deux, sur une machine
+  // chargée, les 60 ms du délai pouvaient passer, et l'app enfonçait le bouton, à raison (« relache » au lieu de rien).
   await bureau.evaluate((e) => {
     const r = e.getBoundingClientRect();
-    e.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + 14, bubbles: true }));
+    const doigt = (type, dy) => e.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + dy, bubbles: true }));
+    doigt('pointerdown', 0);
+    doigt('pointermove', 14);
   });
   await page.waitForTimeout(150);
   expect((await appui(bureau))[0]).toBe(null);

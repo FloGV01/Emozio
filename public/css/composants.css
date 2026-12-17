@@ -62,8 +62,19 @@
 }
 .barre-haut.flottante .titre-compact { --retrait-titre: calc(var(--marge) + max(var(--zone-gauche), var(--zone-droite))); }
 @container titre-compact (max-width: 3em) { .titre-compact > span { display: none; } }
-/* Un champ qui reçoit le focus (clavier, VoiceOver) ou qu'on fait venir à l'écran s'arrête sous la barre, jamais dessous. */
+/* Un champ qui reçoit le focus (clavier, VoiceOver) ou qu'on fait venir à l'écran s'arrête sous la barre, jamais dessous ; et,
+   là où les capsules du bas flottent, au-dessus de leur dégradé (Aujourd'hui, qui en a deux, garde --reserve-actions :
+   ecrans.css, au sélecteur plus lourd). */
 html { scroll-padding-top: calc(var(--zone-haut) + var(--h-barre-haut)); }
+html:has(.bas-flottant) { scroll-padding-bottom: var(--reserve-onglets); }
+/* Un écran à « ‹ Retour » : dès 35 px de texte, sa ligne passe les 44 et fait grandir la barre ; tout ce qui se cale sous elle
+   la suit, sans mesure en JS : le sélecteur collé de Comprendre (ecrans.css), un repli ouvert, et le focus. Corrections
+   d'après la relecture finale (17/12) : calés à 44, ils passaient sous elle de 7 à 23 px. Le focus a sa hauteur en em : sur
+   la racine, WebKit compte un rem à 16 px quelle que soit la taille du texte (--t-corps, .941rem, y vaut donc .941em). */
+html:has(.barre-haut > .barre-retour) {
+  --h-barre-haut: max(44px, calc(var(--t-corps) * var(--l-corps)));
+  scroll-padding-top: calc(var(--zone-haut) + max(44px, calc(.941em * var(--l-corps))));
+}
 /* Le grand titre s'efface entre 14 et 44 px de défilement (--p-grand-titre) : jamais deux titres pleins ; il reste entier quand
    le titre compact se tait (grand-titre.js). */
 .entete-onglet > .titre-onglet, .entete-pousse > .titre-ecran, .titre-jour h1 { opacity: calc(1 - var(--p-grand-titre)); }
@@ -310,7 +321,7 @@ html:has(.capsule-actions) .toast:not(.en-haut) { bottom: calc(var(--reserve-act
 .facultatif { color: var(--text-2); font-size: var(--t-note); font-weight: 400; }
 .deux-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--esp-3); }
 /* Champs (v12) : le fond d'un choix non fait (--fond-choix : --surface depuis la v12.1, transparent en v12), avec le contour
-   (--contour, sans bordure : box-shadow) ; au focus, un anneau d'accent. */
+   (--contour, sans bordure : box-shadow) ; au focus, un anneau --focus (vert sapin en clair, citron en sombre). */
 .champ-texte {
   width: 100%; min-height: 46px; padding: 9px 14px; border-radius: var(--r-moyen);
   border: 1px solid transparent; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour); resize: none; line-height: 1.35; display: block;

@@ -18,12 +18,15 @@
 // glisser), et revient d'un coup au lâcher ; tirée, elle suit toujours le doigt.
 import { html, useEffect, useLayoutEffect, useRef } from '../lib.js';
 import { Icones } from '../icones.js';
-import { RESSORTS, elastique, issueDuLacher, px, vitesseAuLacher } from '../ressort.js';
+import { RESSORTS, elastique, inverseElastique, issueDuLacher, px, vitesseAuLacher } from '../ressort.js';
 import { jouerFondu, jouerRessort, mouvementReduit } from '../animer.js';
 
 // La feuille cachée est 16 px plus bas que sa hauteur (son ombre ne dépasse pas) ; ce qu'on touche sans tirer.
 const MARGE_CACHEE = 16;
 const NON_TIRABLES = 'button, a, input, textarea, select, label, [contenteditable]:not([contenteditable="false"]), [role="button"]';
+// Le chemin du doigt qui tient la feuille à la position y : le même vers le bas (1:1) ; au-dessus de sa place, celui que
+// l'élastique a freiné pour l'y mettre (surBouger le freine de nouveau).
+const cheminDuDoigt = (y, h) => (y < 0 ? inverseElastique(y, h) : y);
 
 export function Feuille({ titre, idTitre, surFermer, retourFocus, children }) {
   const tete = useRef(null);
@@ -102,8 +105,8 @@ export function Feuille({ titre, idTitre, surFermer, retourFocus, children }) {
   // posé avant le toucher, comme iOS le veut), revu quand sa taille ou son contenu change (Mon plan arrive après l'ouverture).
   // Sa hauteur qui change en route (Mon plan, lu dans la base pendant qu'elle s'ouvre) : posée en bas, elle grandirait d'un
   // coup vers le haut. Son haut reste où il est (elle descend d'autant), et elle reprend sa course de là, à sa vitesse ; tenue
-  // au doigt, elle le suit de là, et ce qu'elle a pris de hauteur ne compte pas dans le tirage (`ajout`). Au repos ou en
-  // sortie, rien ne change.
+  // au doigt, elle le suit de là (`prise` repart du chemin du doigt qui l'y met : au-dessus de sa place, ce n'est pas sa
+  // position), et ce qu'elle a pris de hauteur ne compte pas dans le tirage (`ajout`). Au repos ou en sortie, rien ne change.
   useLayoutEffect(() => {
     const f = feuille.current;
     if (!f) return undefined;
@@ -114,9 +117,10 @@ export function Feuille({ titre, idTitre, surFermer, retourFocus, children }) {
       hauteur = f.offsetHeight;
       if (!ecart || e.sortie || !e.monte) return;
       if (e.doigt) {
+        const avant = cheminDuDoigt(e.y, e.h);
         e.h = course();
         e.doigt.ajout += ecart;
-        e.doigt.prise -= ecart;
+        e.doigt.prise += avant - cheminDuDoigt(e.y + ecart, e.h);
         e.doigt.mesures = e.doigt.mesures.map(([t, y]) => [t, y + ecart]);
         poser(e.y + ecart);
         return;
@@ -167,12 +171,12 @@ export function Feuille({ titre, idTitre, surFermer, retourFocus, children }) {
   const surPoser = (ev) => {
     if (!peutTirer(ev)) return;
     const e = etat.current;
-    // Rattrapée en route : là où elle est à l'écran.
+    // Rattrapée en route : là où elle est à l'écran, au-dessus de sa place comprise (le retour de l'élastique).
     arreter();
     e.h = course();
     // `chemin` : le plus long trajet du doigt de haut en bas depuis qu'il s'est posé ; sous 10 px, ce n'est pas un tirage.
     // `ajout` : ce que la feuille a pris de hauteur sous le doigt (son contenu arrivé), dont elle est descendue sans être tirée.
-    e.doigt = { id: ev.pointerId, prise: ev.clientY - e.y, depart: ev.clientY, chemin: 0, ajout: 0, mesures: [[ev.timeStamp, e.y]] };
+    e.doigt = { id: ev.pointerId, prise: ev.clientY - cheminDuDoigt(e.y, e.h), depart: ev.clientY, chemin: 0, ajout: 0, mesures: [[ev.timeStamp, e.y]] };
     // Un pointeur simulé (les tests) ou déjà levé ne se capture pas : la feuille suit quand même ce qui lui arrive.
     try { feuille.current.setPointerCapture(ev.pointerId); } catch { /* rien à capturer */ }
   };
@@ -181,7 +185,7 @@ export function Feuille({ titre, idTitre, surFermer, retourFocus, children }) {
     if (!e.doigt || ev.pointerId !== e.doigt.id) return;
     const brut = ev.clientY - e.doigt.prise;
     e.doigt.chemin = Math.max(e.doigt.chemin, Math.abs(ev.clientY - e.doigt.depart));
-    poser(brut >= 0 ? brut : -elastique(-brut, e.h));
+    poser(brut >= 0 ? brut : elastique(brut, e.h));
     e.doigt.mesures.push([ev.timeStamp, e.y]);
     if (e.doigt.mesures.length > 12) e.doigt.mesures.shift();
   };

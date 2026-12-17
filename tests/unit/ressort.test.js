@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ressort, echantillons, interpoler, imagesRessort, projeter, elastique, vitesseAuLacher, issueDuLacher, RESSORTS } from '../../public/js/ui/ressort.js';
+import { ressort, echantillons, interpoler, imagesRessort, projeter, elastique, inverseElastique, vitesseAuLacher, issueDuLacher, RESSORTS } from '../../public/js/ui/ressort.js';
 
 // v13 · le mouvement (spec §3.5, plan tâche 3) : un ressort calculé par sa formule exacte (réponse en secondes, amortissement :
 // 1 sans rebond), joué par l'API Web Animations ; l'élan projeté et l'élastique de la feuille tirée au doigt. Le module est pur :
@@ -171,6 +171,23 @@ test('v13 · elastique : (o·dim·c)/(dim + c·|o|), c = 0,55 ; nul à 0, de mê
   assert.ok(elastique(1e9, 800) > 799);
   // Il croît avec le doigt.
   assert.ok(elastique(200, 800) > elastique(100, 800));
+});
+
+// Corrections d'après la relecture finale (17/12) : la feuille rattrapée pendant le retour de l'élastique repart de la position du
+// doigt qui donne celle affichée ; sans l'inverse, l'élastique la freinait deux fois (de -48 à -27 px pour 6 px de doigt).
+test('v13 · inverseElastique : le dépassement du doigt qui donne la position affichée, l\'inverse exact d\'elastique ; nul à 0, de même signe', () => {
+  assert.equal(inverseElastique(0, 800), 0);
+  for (const dim of [114, 338, 800]) {
+    for (const o of [1, 6, 60, 120, 200, 500, 2000]) {
+      assert.ok(Math.abs(inverseElastique(elastique(o, dim), dim) - o) < 1e-6, `${o} px, ${dim} de haut`);
+      assert.ok(Math.abs(inverseElastique(elastique(-o, dim), dim) + o) < 1e-6, `${-o} px, ${dim} de haut`);
+    }
+  }
+  // Une position que l'élastique ne peut pas rendre (la feuille a raccourci sous le doigt) : un dépassement fini, de même signe.
+  for (const y of [800, 900]) {
+    assert.ok(Number.isFinite(inverseElastique(y, 800)) && inverseElastique(y, 800) > 800, `${y}`);
+    assert.equal(inverseElastique(-y, 800), -inverseElastique(y, 800));
+  }
 });
 
 test('v13 · vitesseAuLacher : px/s sur les 90 dernières ms ; moins de deux mesures récentes (une pause avant de lâcher) : 0', () => {

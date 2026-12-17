@@ -4,7 +4,7 @@
 // de Safari, où rien ne se saisit, v12), jamais d'office : une saisie en cours n'est
 // jamais coupée.
 // <precache:debut> (généré par scripts/precache.mjs, ne pas modifier à la main)
-const VERSION = '3153165ac982';
+const VERSION = '5405152934a4';
 const FICHIERS = [
   "./",
   "./css/base.css",

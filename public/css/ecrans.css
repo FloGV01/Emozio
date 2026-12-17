@@ -903,6 +903,9 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 }
 .feuille[data-fixe], .feuille-tete { touch-action: none; }
 .poignee { position: absolute; top: 0; left: 50%; width: 72px; height: 18px; margin-left: -36px; touch-action: none; }
+/* Ce qui se tire ne se sélectionne pas (corrections d'après la relecture finale, 17/12) : tirée par son titre à la souris, la
+   feuille surlignait « Mon plan » ; au doigt, tenu avant de tirer, iOS pouvait ouvrir sa loupe. Le contenu, lui, se sélectionne. */
+.poignee, .feuille-tete { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .poignee::before { content: ""; position: absolute; left: 17px; top: 6px; width: 38px; height: 5px; border-radius: 3px; background: var(--text-2); opacity: .45; }
 .feuille-tete { display: flex; align-items: center; justify-content: space-between; }
 .feuille-tete .fermer { font-weight: 600; }
@@ -931,8 +934,9 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .sous-titre-etape { font-size: var(--t-sous); font-weight: 700; color: var(--text-2); }
 /* ---------- Émotion du moment (v9, spec §4 et §5 ; visuel-hwf.md) ----------
    Comme How We Feel : plein écran, sans barre d'onglets. Mesures en pt de l'iPhone (1 px CSS = 1 pt). v11 (spec §9) : ces
-   écrans suivent le thème. En sombre, le fond sombre de l'app (le noir de How We Feel jusqu'à la v12, la base pétrole
-   profond depuis la v12.1) ; en clair, le fond d'Aujourd'hui et des cartes blanches. Leurs couleurs passent par les jetons --moment-* (tokens.css), et par le CSS seul : rien n'est recalculé quand
+   écrans suivent le thème. Leur fond est celui de la v12.1 (--moment-fond, #f8f9fa en clair, #080b0d en sombre ; le noir de
+   How We Feel en sombre jusqu'à la v12), gelé depuis la v13 : ce n'est plus celui de l'app. En clair, leurs cartes sont
+   blanches. Leurs couleurs passent par les jetons --moment-* (tokens.css), et par le CSS seul : rien n'est recalculé quand
    le thème change, écran ouvert. Les bulles (fond, texte noir, halos) n'en dépendent pas. */
 .moment-plein { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--bg); color: var(--moment-texte); --anneau: var(--moment-focus); }
 /* Pas d'accent sur ces écrans (v12, spec §5.6) : leurs actions restent à l'encre, comme en v11. Sinon, un mot sans zone

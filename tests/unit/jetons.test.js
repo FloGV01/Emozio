@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { RACINE, lister, rel, lire, sansCommentaires } from '../aides/fichiers.js';
 import { contraste, ecartTeinte, ecartOklab, oklch, jetons, FAMILLES_ROUE, ZONES_ROUE, ROLES } from '../aides/couleurs.js';
+import { FOND_EMOTION, FOND_NUIT } from '../../public/js/ui/composants/parcours.js';
 
 // v7 · Fondations 2b (plan v7, tâche 1) : jetons des 7 familles de la roue des émotions, en clair et en sombre ; contraste
 // AA ; aucune variable CSS sans valeur. v9 (tâche 3) : les 4 zones de la carte des émotions. v12 (tâche 3, spec §5.2 et
@@ -105,6 +106,15 @@ test('v13 : la base et l\'accent de la palette A, aux valeurs exactes du tableau
   assert.deepEqual([clair.bg, sombre.bg], ['#fdfefc', '#0a2c22']);
   const manifest = JSON.parse(lire(join(RACINE, 'public', 'manifest.webmanifest')));
   assert.deepEqual([manifest.background_color, manifest.theme_color], ['#fdfefc', '#fdfefc']);
+});
+
+// Corrections d'après la relecture finale (17/12) : au-dessus d'un écran plein qui n'a pas le fond de l'app, la barre d'état prend
+// celui de l'écran (parcours.js, useBarreEtat). Ses couleurs y sont écrites en valeurs (une balise meta ne lit pas un jeton) :
+// elles restent celles des jetons.
+test('v13 : la barre d\'état des écrans de l\'émotion et de « Réveil la nuit » (parcours.js) a le fond de leurs jetons, dans les deux thèmes', () => {
+  assert.deepEqual(FOND_EMOTION, { clair: clair['moment-fond'], sombre: sombre['moment-fond'] });
+  const nuit = sansCommentaires(TOKENS).match(/\.ecran-noir\s*\{[^}]*?--bg:\s*(#[0-9a-f]{6});/)[1];
+  assert.deepEqual(FOND_NUIT, { clair: nuit, sombre: nuit });
 });
 
 // v13 (spec §2.1 a et §3.1) : les écrans de l'émotion gardent les valeurs de la v12.1 (palette 3a, tokens-3a.css), en clair et

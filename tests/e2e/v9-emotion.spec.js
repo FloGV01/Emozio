@@ -482,17 +482,22 @@ const debordements = (page) => page.evaluate(() => {
   return [...new Set(fautes)];
 });
 
+// Les libellés de l'écran 1 et de la carte s'ajustent dans un effet, donc juste après le premier affichage : une mesure prise
+// aussitôt pouvait tomber avant (l'ajustement retardé de 120 ms : « Désillusionné : hors de sa bulle », dès 19 px). Elle
+// l'attend, comme dans v9-mot-perso.spec.js, avec la même exigence : aucun débordement, à la fin.
+const sansDebordement = (page, message) => expect.poll(() => debordements(page), { message }).toEqual([]);
+
 test('point de vigilance 2 : en très grand texte (17, 19, 21, 23), chaque libellé reste dans sa bulle, rien ne déborde de côté, la carte du bas grandit au lieu de couper la définition ; l\'écran 3 tient en largeur', async ({ page }) => {
   test.setTimeout(90000);
   for (const taille of [17, 19, 21, 23]) {
     await page.evaluate((x) => { document.documentElement.style.fontSize = `${x}px`; }, taille);
     const vue = await ouvrir(page);
     await page.evaluate(() => document.fonts.ready);
-    expect(await debordements(page), `écran 1, ${taille} px`).toEqual([]);
+    await sansDebordement(page, `écran 1, ${taille} px`);
     await bulle(vue, 'bleu').click();
     await expect(carte(vue).getByRole('button')).toHaveCount(144);
     await page.evaluate(() => document.fonts.ready);
-    expect(await debordements(page), `carte, ${taille} px`).toEqual([]);
+    await sansDebordement(page, `carte, ${taille} px`);
     // Le mot le plus long de sa zone, à la définition longue, puis un mot long à la définition courte. À 23 px, la
     // première ne tient plus dans la capsule de 100 (relecture finale : 17 sur 18,3 au texte par défaut, le mot et trois
     // lignes y tiennent) : la carte du bas grandit au lieu de la couper.

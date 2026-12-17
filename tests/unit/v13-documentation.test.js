@@ -95,7 +95,9 @@ test('docs/decisions.md : l\'entrée v13.0.0, la dernière, ses sources et sa ve
   // Les décisions prises après le premier arrêt de la tâche 1 (14/12) et celle du 16/12.
   const complement = section(v13, 'Décisions complémentaires (14 et 16/12)');
   for (const x of ['`--c-fill`', '1,32:1', '`--action-on`', '1,28:1', '#40535a', '#e8f1f4', '#627a83', '#c3d6dd', '`--moment-fond`', 'v9-emotion', 'v9-mot-perso',
-    'v10-apres-emotion', 'v11-emotion-clair', 'v7-parcours', '`v12-documentation.test.js`', 'le tableau du §3.1 de la spec', '**`npm test` complet, une seule fois, à la fin**']) {
+    'v10-apres-emotion', 'v11-emotion-clair', 'v7-parcours', '`v12-documentation.test.js`', 'le tableau du §3.1 de la spec', '**`npm test` complet, une seule fois, à la fin**',
+    // Relecture finale (17/12) : une exception de l'utilisateur, pour trois tâches ; la règle de CLAUDE.md n'a pas changé.
+    'décision de l\'utilisateur, pour les tâches 4 à 6 de la v13 seulement', 'La règle de `CLAUDE.md` (`npm test` avant tout commit qui touche `public/`) reste la règle']) {
     assert.ok(complement.includes(x), `décisions complémentaires : ${x}`);
   }
 });
@@ -202,12 +204,31 @@ test('l\'entrée v13.0.0 : les mesures finales (la page du soir, sous son budget
   // Ce qui suit la forme sans rien desserrer est dit à part : la marge du bas de l'en-tête, et les cotes que le plan a changées.
   const suivent = finales.split('\n').find((l) => l.startsWith('- **Les valeurs de test qui suivent la forme**'));
   assert.ok(suivent, 'valeurs qui suivent la forme absentes');
-  for (const x of ['de 18 à 8 px', 'de 10 à 8 px (mesuré 8', 'de 17,5 à 7,5 px (mesuré 8', 'de 3 à 2 rangées', '3:1']) assert.ok(suivent.includes(x), `valeurs qui suivent la forme : ${x}`);
+  for (const x of ['le haut de l\'en-tête d\'Aujourd\'hui, de 0 à 47 px', 'de 18 à 8 px', 'de 10 à 8 px (mesuré 8', 'de 17,5 à 7,5 px (mesuré 8', 'de 3 à 2 rangées', '3:1']) assert.ok(suivent.includes(x), `valeurs qui suivent la forme : ${x}`);
   assert.match(section(v13, 'Textes nouveaux à relire'), /Aucun texte nouveau/);
   const attente = section(v13, 'En attente de l\'utilisateur');
   for (const x of ['`docs/recette-iphone.md`', '**Publier la v13**', '**Mes choix du §2.1**', '**Ce que la tâche 4 a laissé tel quel**', '**La page du soir avant 4 h**',
-    '**Loin dans une page longue, en très grand texte**', '**« Réduire la transparence » sur les écrans de l\'émotion**', 'v12.0.0, v12.0.1 et v12.1.0 restent ouverts']) {
+    '**Loin dans une page longue, en très grand texte**', '**« Réduire la transparence » sur les écrans de l\'émotion**', 'v12.0.0, v12.0.1 et v12.1.0 restent ouverts',
+    // Ce que seul l'iPhone montre, des défauts mineurs du 17/12.
+    '**La bande de l\'heure au-dessus des écrans de l\'émotion et de « Réveil la nuit »**', '**Le doigt tenu sur le titre d\'une feuille**']) {
     assert.ok(attente.includes(x), `en attente : ${x}`);
+  }
+});
+
+// Les défauts mineurs des deux relectures (17/12), corrigés à la demande de l'utilisateur : une puce par défaut, et une pour les
+// deux tests qui pouvaient mesurer trop tôt.
+test('l\'entrée v13.0.0 : les douze défauts mineurs corrigés (17/12), chacun avec sa raison', () => {
+  const mineurs = puces(section(entreeV13(), 'Défauts mineurs corrigés (17/12)'));
+  const attendus = [['`theme-color`', '`useBarreEtat`', 'Non vérifié sur un iPhone'], ['`--h-barre-haut`', '« ‹ Retour »'], ['`inverseElastique`', 'le contenu arrive'], ['`user-select`', '« Mon plan »'],
+    ['`scroll-padding-bottom`', '`--reserve-onglets`'], ['`--moment-fond`', 'cassé le gel'], ['`--focus`', 'jamais un focus'], ['`v8-fiabilite.spec.js`', '47 px'],
+    ['60 ms', '`v13-design.spec.js`'], ['`v12-documentation.test.js`', 'toujours vraie'], ['`v9-emotion.spec.js`', '`v10-police.spec.js`', '120 ms', 'hors des douze défauts'],
+    ['« La page du soir »', 'six'], ['`npm test`', 'exception']];
+  assert.equal(mineurs.length, attendus.length);
+  attendus.forEach((mots, i) => { for (const x of mots) assert.ok(mineurs[i].includes(x), `défaut mineur ${i + 1} : ${x}`); });
+  // Les deux réserves d'origine sur la barre d'état (v9, v10) disent qu'elles sont levées.
+  for (const debut of ['- **La barre d\'état en thème clair au-dessus des écrans noirs**', '- **« Réveil la nuit » la nuit**']) {
+    const ligne = doc('docs', 'decisions.md').split('\n').find((l) => l.startsWith(debut));
+    assert.ok(ligne && ligne.includes('Levé en v13 (17/12)') && ligne.includes('`useBarreEtat`'), debut);
   }
 });
 
@@ -261,14 +282,18 @@ test('docs/recette-iphone.md, « v13 » : les dix points du plan (tâche 6), et 
     assert.ok(v13.includes(x), `recette v13 : ${x}`);
   }
   // Les points des sections d'avant que la v13 rend faux sont nommés en tête, par leur titre : ils restent tels quels plus haut.
+  // « La page du soir » y est deux fois (v12 et v12.1) : ses hauteurs et les rangées du sport (relecture finale, 17/12).
   const tete = v13.split(/^- \[[ xX]\] /m)[0];
-  for (const [version, titres] of [['v12', ['Le vert, en clair et en sombre']], ['v12.1', ['Les couleurs, en clair et en sombre', 'Le bandeau d\'Aujourd\'hui', 'Les pilules']]]) {
+  const remplaces = [['v12', ['Le vert, en clair et en sombre', 'La page du soir']], ['v12.1', ['Les couleurs, en clair et en sombre', 'Le bandeau d\'Aujourd\'hui', 'Les pilules', 'La page du soir']]];
+  for (const [version, titres] of remplaces) {
     const avant = recette.split(/\n(?=## )/).find((x) => x.startsWith(`## ${version}\n`));
     for (const t of titres) {
       assert.ok(avant.includes(`**${t}**`), `recette ${version} : ${t}`);
       assert.ok(tete.includes(`« ${t} »`), `recette v13, en tête : ${t}`);
     }
   }
+  assert.equal(remplaces.flatMap(([, titres]) => titres).length, 6);
+  for (const x of ['Six points d\'avant', '« La page du soir » (v12 et v12.1)', '116 px de plus qu\'en v11', '138 avant 4 h', 'sur 2 rangées']) assert.ok(tete.includes(x), `recette v13, en tête : ${x}`);
   const cochee = recette.replace('- [ ] **La feuille tirée au doigt**', '- [x] **La feuille tirée au doigt**');
   assert.notEqual(cochee, recette);
   const suivie = `${cochee.trimEnd()}\n\n## v14\n\n- [ ] Un point d'après.\n`;
