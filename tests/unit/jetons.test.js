@@ -21,7 +21,9 @@ const THEMES = [['clair', clair], ['sombre', sombre]];
 // la v13, il ne vaut plus que pour les écrans de l'émotion, gelés aux valeurs de la v12.1 (--moment-*).
 const petrole = (v) => { const o = oklch(v); return o.C < 0.02 || (o.C < 0.05 && o.H >= 215 && o.H <= 230); };
 // v13 (palette A) : un gris, ou une teinte de la base sapin (teinte de 120 à 180°, saturation sous 0,08) : la base et l'encre.
-// L'accent, le citron, a une teinte voisine, bien plus saturée (0,10 au moins).
+// L'accent, le citron, a une teinte voisine, bien plus saturée (0,10 au moins). Plus large que celui de la v12.1 (15° et 0,05),
+// parce que la base sapin est plus saturée et plus étalée : mesuré 0,074 au plus (--fenetre en sombre) et de 133 à 174° pour les
+// couleurs au-dessus de 0,02 (0,049 et de 220 à 228° en v12.1). Ce qu'il laisse passer en plus est vérifié plus bas.
 const sapin = (v) => { const o = oklch(v); return o.C < 0.02 || (o.C < 0.08 && o.H >= 120 && o.H <= 180); };
 // La référence de la v12.1 (palette 3a de Claude Design) : les écrans de l'émotion et « Réveil la nuit » en gardent les valeurs.
 const V121 = jetons(lire(join(RACINE, 'docs', 'design', 'retour-claude-design-v3', 'tokens-3a.css')));
@@ -354,7 +356,9 @@ test('v12 : les rubriques n\'ont plus de couleur : ni --c-<rubrique>, ni --chart
   // Les couleurs de la base, des familles et des zones seulement : hors des familles, des zones et de l'accent, chaque
   // couleur de jeton est un gris ou une teinte de la base (v12.1 : pétrole, de 215 à 230° ; v13 : sapin, de 120 à 180°,
   // saturation sous 0,08), sauf --danger. Le focus est sapin en clair, citron en sombre. Les écrans de l'émotion, gelés
-  // (--moment-*), gardent la base pétrole de la v12.1. L'accent est bien plus saturé (0,10 au moins), d'une teinte voisine.
+  // (--moment-*), gardent la base pétrole de la v12.1. L'accent est bien plus saturé (0,10 au moins, mesuré 0,109 ; 0,08 en
+  // v12.1), d'une teinte voisine : de 120 à 160°, au lieu de 215 à 230 en v12.1, car le citron (125°) et le vert du texte
+  // d'action (156°) n'ont plus la même.
   for (const [theme, t] of THEMES) {
     const teintes = Object.entries(t).filter(([n, v]) => /^#[0-9a-f]{6}$/i.test(v) && !/^c-(emo|zone)-|^moment-|^(accent|accent-texte|action|focus)$/.test(n) && !sapin(v));
     assert.deepEqual(teintes.map(([n]) => n), ['danger'], theme);
@@ -362,6 +366,25 @@ test('v12 : les rubriques n\'ont plus de couleur : ni --c-<rubrique>, ni --chart
     assert.deepEqual(moment.map(([n]) => n), [], `${theme} : les écrans de l'émotion, à la base pétrole de la v12.1`);
     for (const n of ['accent', 'accent-texte']) assert.ok(oklch(t[n]).C >= 0.10 && oklch(t[n]).H >= 120 && oklch(t[n]).H <= 160, `${theme} : --${n}`);
     assert.equal(t.focus, theme === 'clair' ? t.text : t.accent, `${theme} : --focus`);
+  }
+});
+
+// v13 (relecture de la tâche 6) : le filtre « couleur de la base », élargi avec la palette A, reste au plus près d'elle (ses
+// extrêmes mesurés, écrits plus haut et dans docs/decisions.md), et ne confond toujours pas la base avec ce qui porte un sens :
+// ni l'accent, ni un plein (--c, -fill) ou un texte (-text) d'émotion. Des émotions, il ne laisse passer que cinq teintes pâles
+// ou une encre (celui de la v12.1 n'en laissait passer aucune).
+test('v13 : le filtre « couleur de la base » : 0,074 de saturation au plus et de 133 à 174° mesurés ; il refuse l\'accent et chaque plein ou texte d\'émotion', () => {
+  const mesures = THEMES.flatMap(([, t]) => Object.entries(t)
+    .filter(([n, v]) => /^#[0-9a-f]{6}$/i.test(v) && !/^c-(emo|zone)-|^moment-|^(accent|accent-texte|action|focus|danger)$/.test(n))
+    .map(([n, v]) => ({ n, ...oklch(v) })).filter((o) => o.C >= 0.02));
+  const pire = mesures.reduce((a, b) => (b.C > a.C ? b : a));
+  assert.deepEqual([pire.n, pire.C.toFixed(3)], ['fenetre', '0.074']);
+  assert.deepEqual([Math.min, Math.max].map((f) => Math.round(f(...mesures.map((o) => o.H)))), [133, 174]);
+  for (const [theme, t] of THEMES) {
+    for (const n of ['accent', 'accent-texte']) assert.ok(!sapin(t[n]), `${theme} : --${n}`);
+    for (const c of TOUTES) for (const r of ['', '-fill', '-text']) assert.ok(!sapin(t[`c-${c}${r}`]), `${theme} : --c-${c}${r} (${t[`c-${c}${r}`]})`);
+    const passent = TOUTES.flatMap((c) => ROLES.map((r) => `c-${c}${r}`)).filter((n) => oklch(t[n]).C >= 0.02 && sapin(t[n]));
+    assert.deepEqual(passent, ['c-emo-joie-tint', 'c-emo-joie-tint-2', 'c-zone-vert-on', 'c-zone-vert-tint', 'c-zone-vert-tint-2'], theme);
   }
 });
 

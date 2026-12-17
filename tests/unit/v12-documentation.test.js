@@ -10,7 +10,8 @@ import { jetons, contraste } from '../aides/couleurs.js';
 // réponses à ce que la relecture finale laissait en attente, et la version 12.0.1. v12.1 (14/11, spec 2026-11-14 §4 et §6,
 // tâche C) : la ligne de l'accent de CLAUDE.md passe au bleu pétrole, sans rien perdre de son sens ; l'entrée v12.1.0 (les
 // quatre décisions du §2, les jetons 3a et leurs contrastes, ce qui disparaît, ce qui attend l'utilisateur) ; la section
-// v12.1 de integration.md, du journal de version et de la recette ; la version 12.1.0.
+// v12.1 de integration.md, du journal de version et de la recette ; la version 12.1.0. v13 (tâche 6) : ce qui reste vrai
+// de tout cela ; la ligne de l'accent, l'entrée v13.0.0, les sections v13 et la version sont gardées par v13-documentation.test.js.
 const doc = (...p) => lire(join(RACINE, ...p));
 const entrees = () => doc('docs', 'decisions.md').split(/^(?=## )/m);
 const entreeV12 = () => entrees().find((e) => e.startsWith('## 2026-11-09 : v12.0.0'));
@@ -20,16 +21,21 @@ const entreeV1201 = () => entrees().find((e) => e.startsWith(`${TITRE_V1201}\n`)
 // v12.1.0 (14/11) : la palette 3a, la ligne du jour et le mot choisi.
 const TITRE_V121 = '## 2026-11-14 : v12.1.0, la palette « 3a » : le bleu pétrole, le bandeau et les pilules';
 const entreeV121 = () => entrees().find((e) => e.startsWith(`${TITRE_V121}\n`));
-// La ligne de l'accent de CLAUDE.md : le vert en v12, le bleu pétrole depuis la v12.1 (spec v12.1 §4).
-const DEBUT_ACCENT = '- **Une seule couleur d\'accent, le bleu pétrole (v12.1).**';
-const ligneAccent = () => doc('CLAUDE.md').split('\n').find((l) => l.startsWith(DEBUT_ACCENT));
+// La ligne de l'accent de CLAUDE.md, juste avant « Zéro réseau » : le vert en v12, le bleu pétrole en v12.1 (spec v12.1 §4),
+// le citron depuis la v13 (spec v13 §4). v13 (tâche 6) : son début, sa couleur et la fin de la coche sont vérifiés par
+// v13-documentation.test.js ; ici, ce que la v12 et la v12.1 y ont écrit et qui reste vrai (la forme et son exception, les
+// familles réservées aux agrégats de l'Analyse et à Réglages › Émotions).
+const ligneAccent = () => {
+  const lignes = doc('CLAUDE.md').split('\n');
+  return lignes[lignes.findIndex((l) => l.startsWith('- **Zéro réseau, zéro CDN.**')) - 1];
+};
 const section = (entree, titre) => {
   const i = entree.indexOf(`### ${titre}\n`);
   assert.ok(i > 0, `${titre} absent`);
   return entree.slice(i).split('\n### ')[0];
 };
 
-test('CLAUDE.md : « Zéro réseau » dit « Mettre à jour la liste », les morceaux et le jeton jamais écrit ; une ligne dit l\'accent (bleu pétrole depuis la v12.1) et les couleurs des émotions', () => {
+test('CLAUDE.md : « Zéro réseau » dit « Mettre à jour la liste », les morceaux et le jeton jamais écrit ; la ligne d\'avant dit l\'accent (le citron depuis la v13) et les couleurs des émotions', () => {
   const lignes = doc('CLAUDE.md').split('\n');
   const regle = lignes.find((l) => l.startsWith('- **Zéro réseau, zéro CDN.**'));
   assert.ok(regle, 'règle « Zéro réseau » absente de CLAUDE.md');
@@ -38,22 +44,24 @@ test('CLAUDE.md : « Zéro réseau » dit « Mettre à jour la liste », les mor
     'jamais écrit ; en mémoire le temps de choisir une playlist, 10 min au plus', '`connect-src`', '`https://accounts.spotify.com`', '`https://api.spotify.com`']) {
     assert.ok(regle.includes(x), `CLAUDE.md, zéro réseau : ${x}`);
   }
-  // L'accent, en une ligne, juste avant « Zéro réseau ».
-  const i = lignes.indexOf(regle);
-  const accent = lignes[i - 1];
-  assert.ok(accent.startsWith(DEBUT_ACCENT), accent);
-  assert.doesNotMatch(accent, /\bvert\b/, 'CLAUDE.md, accent : plus de vert');
-  for (const x of ['« choisi » ou « agir », jamais une valeur', 'jamais un rond ni un point', 'écrans de l\'émotion', 'graphiques', '« Réveil la nuit »', 'coche',
+  // L'accent, en une ligne, juste avant « Zéro réseau ». v13 : sa couleur (le citron), son anneau et la fin de la coche sont
+  // vérifiés par v13-documentation.test.js (le « vert » qu'il ne devait plus dire en v12.1 y revient : « vert sapin », la
+  // couleur de l'anneau en clair, et le texte d'action vert ; le vert de la v12 reste banni, spec v13 §4).
+  const accent = ligneAccent();
+  assert.equal(accent, lignes[lignes.indexOf(regle) - 1]);
+  for (const x of ['« choisi » ou « agir », jamais une valeur', 'jamais un rond ni un point', 'écrans de l\'émotion', 'graphiques', '« Réveil la nuit »',
     '4 zones', '7 familles', 'réservées aux émotions', '`--danger`', 'les rubriques n\'ont plus de couleur']) {
     assert.ok(accent.includes(x), `CLAUDE.md, accent : ${x}`);
   }
+  assert.doesNotMatch(accent, /#1c7d36|#30d158/i, 'CLAUDE.md, accent : le vert de la v12');
 });
 
 test('docs/decisions.md : l\'entrée v12.0.0, la liste de la spec §8, ses écarts, le contrôle global et ce qui attend l\'utilisateur', () => {
   const v12 = entreeV12();
   assert.ok(v12, 'entrée v12.0.0 absente');
   // Une seule entrée de version 12.0.0, juste après celle de la v11 ; celle de la v12.0.1 la suit (13/11), puis celle de la
-  // v12.1.0 (14/11). v13 (tâche 2) : l'entrée de la v13.0.0, tenue pendant la construction, vient après, la dernière.
+  // v12.1.0 (14/11). v13 : l'entrée de la v13.0.0 vient après, la dernière (tenue pendant la construction depuis la tâche 2,
+  // complétée à la tâche 6 : v13-documentation.test.js).
   assert.deepEqual(entrees().filter((x) => x.includes('**Version 12.0.0**')).map((x) => x.split('\n', 1)[0]), ['## 2026-11-09 : v12.0.0, la musique de Détente et un design simple']);
   const titres = entrees().map((e) => e.split('\n', 1)[0]);
   assert.match(titres.at(-1), /^## 2026-12-14 : v13\.0\.0, /);
@@ -414,7 +422,4 @@ test('la section v12.1 de integration.md, du journal de version et de la recette
   for (const r of [recette, cochee, suivie]) assert.equal((sectionV121(r).match(/^- \[[ xX]\] /gm) || []).length, 7);
 });
 
-test('la version 12.1.2 : package.json et js/version.js (écrit par npm run precache)', () => {
-  assert.equal(JSON.parse(doc('package.json')).version, '12.1.2');
-  assert.match(doc('public', 'js', 'version.js'), /^export const VERSION_APP = '12\.1\.2';$/m);
-});
+// La version : 12.1.2 jusqu'à la v13, qui la passe à 13.0.0 (v13-documentation.test.js).

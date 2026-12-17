@@ -690,3 +690,14 @@ Version 12.1.0, construite le 14/11 en 3 tâches sur la branche `dev`, sur la v1
 - ni la base (`DB_VERSION` 6) ni la sauvegarde (format 9) ne changent.
 
 Le détail, les écarts au retour de Claude Design et ce qui attend l'utilisateur sont dans `docs/decisions.md`, à l'entrée du 14/11.
+
+## 22. v13 (14/12)
+
+Version 13.0.0, construite du 14 au 17/12 en 6 tâches sur la branche `dev`, sur la v12.1.2. Elle a sa propre spécification, `docs/superpowers/specs/2026-12-14-emozio-v13-design.md`, qui fait foi là où elle s'écarte de celle-ci et de celles des v7 à v12.1 :
+- **la palette verte A** : une base presque blanche aux surfaces vert pâle (en sombre, un vert sapin profond) ; la seule couleur d'accent devient le citron, avec le même sens (« choisi » ou « agir », jamais une valeur), un anneau sapin en clair et un texte d'action vert ;
+- un choix fait est sans coche : il se lit à son aplat, à son gras, à `aria-pressed` et à son anneau ; seuls les écrans de l'émotion, gelés aux couleurs de la v12.1, gardent la coche ;
+- le style d'Apple : un grand titre qui se range dans une barre de verre (le bandeau d'Aujourd'hui disparaît), le bas d'écran en capsules de verre flottantes, un pouce qui glisse au ressort sous les segments et les onglets, la feuille du bas tirée au doigt, l'appui qui enfonce un peu ce qui se touche, des listes groupées, des titres resserrés ;
+- « Réduire les animations », « Réduire la transparence » et « Augmenter le contraste » ont chacun leur version calme ;
+- aucun écran ni texte nouveau ; ni la base (`DB_VERSION` 6) ni la sauvegarde (format 9) ne changent.
+
+Le détail, les écarts à la maquette et ce qui attend l'utilisateur sont dans `docs/decisions.md`, à l'entrée du 14/12.

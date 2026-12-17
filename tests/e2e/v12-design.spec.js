@@ -31,7 +31,8 @@ const contourDe = (t) => `${rgb(t.contour)} 0px 0px 0px 1px inset`;
 const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? TRANSPARENT : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
 // v12.1 : un gris, ou une teinte de la base pétrole (teinte de 215 à 230°, saturation sous 0,05) : la base et l'encre des
 // graphiques, jamais l'accent (0,08 au moins). v13 : un gris, ou une teinte de la base sapin (teinte de 120 à 180°,
-// saturation sous 0,08, comme jetons.test.js) ; le citron a 0,10 au moins.
+// saturation sous 0,08, comme jetons.test.js) ; le citron a 0,10 au moins. Filtre élargi avec la palette A : mesuré 0,074 au
+// plus (--fenetre en sombre) et de 133 à 174° (jetons.test.js le vérifie, et ce qu'il laisse passer des émotions).
 const dePetrole = (c) => { const o = oklch(c); return o.C < 0.02 || (o.C < 0.08 && o.H >= 120 && o.H <= 180); };
 const NOMS_BASE = ['bg', 'surface', 'surface-2', 'barre', 'line', 'contour', 'text', 'text-2', 'desactive', 'piste', 'fenetre', 'rond',
   'donnee', 'donnee-1', 'donnee-2', 'donnee-3'];
@@ -248,6 +249,8 @@ const HAUTEUR_SOIR_SPORT_V11 = 1915;
 // WebKit de la même façon, en clair comme en sombre : 1731 px fermée (+120 sur la v11 : la limite, tout juste ; 1729 en
 // v12.1), 1985 avec « Sport en détail » ouvert (+70 ; 2 rangées de types depuis la tâche 1) ; à 01:30, 1753 et 2007 (+22,
 // la ligne « Encore jeudi »). Les limites ne bougent pas ; une tâche qui ajoute 1 px à la page fermée les dépasse.
+// Mesure finale de la v13 (tâche 6, 16/12/2026, de la même façon) : 1727 px fermée (+116 sur la v11 ; −4 à la tâche 4, les
+// grands titres resserrés), 1981 avec « Sport en détail » ouvert ; à 01:30, 1749 et 2003. Les limites n'ont pas bougé.
 const LIGNE_VEILLE = 22;
 
 test('v12 (4/9) · la page du soir, remplie comme le contrôle, grandit de 120 px au plus depuis la v11 (390 × 844, texte par défaut), en clair et en sombre, « Sport en détail » fermé puis ouvert ; avant 4 h, la seule ligne « Encore jeudi » en plus (réserve de la v12.1)', async ({ page }) => {
@@ -587,10 +590,11 @@ test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : 
       }
     }
     return { lignes: Math.round((r.height - 10) / parseFloat(s.lineHeight)), rayonCss: s.borderTopLeftRadius, rayon, demi: r.height / 2, sorties, horsBoite,
-      // v13 : plus de bandeau bord à bord ; l'en-tête est dans les marges de la page. Mesuré le 14/12/2026 (WebKit, 390) : à 47
-      // et 53 px, la capsule dépasse de 4 px la boîte de l'en-tête à droite (378 contre 374), dans la marge de la page, comme
-      // elle dépassait déjà du contenu du bandeau en v12.1 (dans sa marge intérieure). On la veut dans l'en-tête en hauteur et à
-      // gauche, et à droite dans la marge (16) et dans l'écran.
+      // v13 : plus de bandeau bord à bord ; l'en-tête est dans les marges de la page. Mesuré le 14/12/2026, puis le 17/12 (WebKit,
+      // en clair et en sombre) : dès 40 px de texte, à 47 et 53 px aussi, la capsule dépasse de 4 px la boîte de l'en-tête à droite
+      // (378 contre 374 à 390 de large, 363 contre 359 à 375), dans la marge de la page, comme elle dépassait déjà du contenu du
+      // bandeau en v12.1 (dans sa marge intérieure). On la veut dans l'en-tête en hauteur et à gauche, et à droite dans la marge
+      // (16) et dans l'écran : la tolérance à droite passe de 0,5 à 16,5 px (docs/decisions.md, v13.0.0, « Mesures finales »).
       dansLEntete: r.left >= b.left - 0.5 && r.right <= b.right + 16.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 && r.right <= innerWidth + 0.5 };
   });
   for (const [schema] of THEMES) {

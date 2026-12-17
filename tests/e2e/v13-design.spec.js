@@ -337,7 +337,7 @@ test('v13 · le grand titre se range dans la barre du haut : visible en haut de 
       expect([range.grand, range.compact, range.replie, range.haut], quoi).toEqual([0, 1, true, 0]);
       // Le verre : le fond translucide et le flou. Tâche 5 : la barre a son verre à elle, --verre-barre (90 % en clair, 72 % en
       // sombre, au lieu du verre fin de 70 et 66 %) : sur le verre fin, « ‹ Retour » (--accent-texte) n'avait que 3,19:1 en clair
-      // au-dessus du sapin #0e3b2e, et 3,92:1 en sombre au-dessus du blanc (docs/decisions.md, tâche 5).
+      // au-dessus du sapin #0e3b2e, et 3,93:1 en sombre au-dessus du blanc (docs/decisions.md, tâche 5).
       expect(alpha(range.fond), `${quoi} : ${range.fond}`).toBeCloseTo(alpha(t['verre-barre']), 2);
       expect(range.flou, quoi).toMatch(/blur\(24px\)/);
       // De 0 à 80 px, tous les 2 px : jamais les deux titres pleins à la fois.
