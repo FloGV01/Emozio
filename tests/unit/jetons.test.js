@@ -504,10 +504,16 @@ test('v13 : un choix fait est un aplat d\'accent (ou de sa famille, de sa zone) 
   const bougent = REGLES.filter(([sel, d]) => /aria-pressed="true"/.test(sel) && /\b(transform|animation)\s*:/.test(d)).map(([sel]) => sel);
   assert.deepEqual(bougent, []);
   assert.ok(CSS.every((f) => !/@keyframes rebond/.test(lire(f))));
-  // La roue : une piste au contour, la fenêtre neutre puis d'accent avec son anneau, la valeur notée en --sur-accent et en 600.
+  // La roue : une piste au contour, une fenêtre toujours neutre, et la valeur notée, en --sur-accent et en 600, qui porte
+  // elle-même son aplat d'accent et son anneau (v13, relecture finale : la fenêtre citron restait au milieu quand la bande
+  // glissait, et la valeur qui y passait, en --text, n'avait que 1,16:1 en sombre ; la valeur notée, sortie, 1,00:1 sur la piste).
   assert.match(decl('.roue-choix'), /background: var\(--piste\); box-shadow: inset 0 0 0 1px var\(--contour\);/);
   assert.match(decl('.roue-choix::before'), /background: var\(--fenetre\);/);
-  assert.ok(decl('.roue-choix.notee::before').includes(`background: var(--accent); ${ANNEAU}`));
+  assert.deepEqual(REGLES.filter(([sel, d]) => /\.roue-choix[^,]*::before/.test(sel) && /var\(--(accent|action)\)/.test(d)).map(([sel]) => sel), []);
+  assert.ok(decl('.roue-valeur[aria-pressed="true"]::before').includes(`background: var(--accent); ${ANNEAU}`));
+  for (const [theme, t] of THEMES) {
+    for (const [texte, fond] of [['text', 'fenetre'], ['text', 'piste'], ['sur-accent', 'accent']]) assert.ok(contraste(t[texte], t[fond]) >= 4.5, `${theme} : --${texte} sur --${fond}`);
+  }
   assert.match(decl('.roue-valeur[aria-pressed="true"]'), /font-weight: 600; color: var\(--sur-accent\);/);
   // L'interrupteur (décision du 14/12) : allumé, un rail citron bordé de l'anneau, et un bouton --action-on (sapin, 9,76:1 sur le
   // citron) au bord --anneau-choix ; l'ancien bouton blanc (1,28:1 sur le citron) disparaît.
@@ -536,7 +542,7 @@ test('v13 : chaque aplat d\'accent porte l\'anneau de 2 px (--anneau-choix) ; 3 
   // L'inverse : pas d'aplat, pas d'anneau. Le petit ▶ des listes de Bien-être (.bouton-lecture.petit) n'a pas de fond, son
   // icône est en --accent-texte : il quitte l'anneau hérité du rond plein, sinon un cercle sapin l'entourerait en clair.
   const sansAplat = REGLES.filter(([sel, d]) => /(^|; )background: (none|transparent);/.test(d)
-    && /\.bouton-lecture|\.btn-plein|\.btn-arreter|\.fab\b|action-bande\.moment|\.roue-choix\.notee/.test(sel));
+    && /\.bouton-lecture|\.btn-plein|\.btn-arreter|\.fab\b|action-bande\.moment|\.roue-valeur\[/.test(sel));
   assert.ok(sansAplat.some(([sel]) => sel === '.bouton-lecture.petit'), '.bouton-lecture.petit : sans fond');
   assert.deepEqual(sansAplat.filter(([, d]) => !/(^|; )box-shadow: none;/.test(d)).map(([sel, , f]) => `${f} : ${sel}`), []);
   const plus = sansCommentaires(TOKENS).match(/@media \(prefers-contrast: more\)\s*\{\s*:root\s*\{([^}]*)\}\s*\}/);

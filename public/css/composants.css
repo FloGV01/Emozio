@@ -452,8 +452,10 @@ button.effacer svg { width: 18px; height: 18px; }
 
 /* La roue (v11, spec §5, composants/roue-choix.js ; maquette « règle » du 05/11) : une bande de 44, une piste (--piste) au
    contour (v12), qui défile de côté sans barre, ses bords en fondu. Au milieu, une fenêtre à la largeur d'une valeur, fixe
-   sous la bande (::before), à 3 px de ses bords : --fenetre, neutre, quand rien n'est noté ; un aplat d'accent quand une
-   valeur l'est, la valeur en --sur-accent et en 600 (v12, spec §5.4). Toutes les valeurs ont la largeur de la plus longue
+   sous la bande (::before), à 3 px de ses bords (--retrait-cote sur les côtés) : --fenetre, toujours neutre. La valeur notée
+   porte elle-même son aplat d'accent et son anneau (son ::before, au même retrait : au repos, il couvre la fenêtre), en
+   --sur-accent et en 600 (v12, spec §5.4). v13, relecture finale : l'aplat part avec elle quand la bande glisse ; il restait au
+   milieu, et la valeur qui y passait ne se lisait plus en sombre (1,16:1). Toutes les valeurs ont la largeur de la plus longue
    (--l-valeur, mesurée par le composant, qui la pose par CSSOM ; 4em avant la mesure), jamais plus que la bande, et 44 au
    moins : la plus longue passe alors à la ligne. Des espaceurs (flex), et non des marges intérieures, laissent centrer la
    première et la dernière : le padding de fin d'une zone qui défile n'est pas fiable. Le fondu (masque) ne touche ni la valeur du milieu ni ses deux voisines, cibles
@@ -462,15 +464,17 @@ button.effacer svg { width: 18px; height: 18px; }
    larges (119 px à 390 et à 375), il n'y en a pas ; en paysage, il n'efface que les valeurs lointaines. La bande garde
    son fond. v12.1 (3a) : la piste et sa fenêtre en pilule (rayon 999). */
 .roue-choix {
-  --l-valeur: 4em; --l-roue: min(var(--l-valeur), 100%);
+  --l-valeur: 4em; --l-roue: min(var(--l-valeur), 100%); --retrait-cote: 3px;
   position: relative; min-width: 0; border-radius: 999px; background: var(--piste); box-shadow: inset 0 0 0 1px var(--contour);
   font-size: var(--t-corps); line-height: 1.15;
 }
 .roue-choix::before {
-  content: ""; position: absolute; top: 3px; bottom: 3px; left: 50%; width: calc(var(--l-roue) - 6px); transform: translateX(-50%);
+  content: ""; position: absolute; top: 3px; bottom: 3px; left: 50%; width: calc(var(--l-roue) - 2 * var(--retrait-cote)); transform: translateX(-50%);
   border-radius: 999px; background: var(--fenetre); box-shadow: var(--fenetre-ombre);
 }
-.roue-choix.notee::before { background: var(--accent); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); }
+/* Une valeur notée : un filet dans la fenêtre au lieu de son ombre portée, que l'aplat laisserait dépasser au repos (un choix
+   fait est plat) ; il ne se voit que la bande décalée. */
+.roue-choix.notee::before { box-shadow: inset 0 0 0 .5px var(--contour); }
 .roue-defile {
   --plein: min(25%, max(0px, calc(50% - 1.5 * var(--l-roue))));
   position: relative; display: flex; overflow-x: auto; overflow-y: hidden; border-radius: inherit;
@@ -485,7 +489,11 @@ button.effacer svg { width: 18px; height: 18px; }
   display: flex; align-items: center; justify-content: center; text-align: center; scroll-snap-align: center;
   border: 0; border-radius: var(--r-petit); background: none; color: var(--text);
 }
-.roue-valeur[aria-pressed="true"] { font-weight: 600; color: var(--sur-accent); }
+.roue-valeur[aria-pressed="true"] { position: relative; isolation: isolate; font-weight: 600; color: var(--sur-accent); }
+.roue-valeur[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: 3px var(--retrait-cote); z-index: -1; border-radius: 999px;
+  background: var(--accent); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix);
+}
 .roue-valeur:focus-visible { outline-offset: -2px; }
 /* La mesure de la largeur commune (un instant, sans rendu) : chaque valeur à sa largeur naturelle, en 600. */
 .roue-mesure .roue-valeur { width: auto; min-width: 0; white-space: nowrap; font-weight: 600; }

@@ -3,6 +3,7 @@ import { test, expect } from '../aides/gardes.js';
 import { toucher, groupe, viderBase, entreeDuJour, glisser, glisserRoue } from '../aides/saisie.js';
 import { canaux, contraste, jetons } from '../aides/couleurs.js';
 import { cacher, montrer } from '../aides/lecteur.js';
+import { contrastesFaibles } from '../aides/controle.js';
 
 // v11 (2/11) · La roue et le Sommeil (spec §5) : la durée de la nuit sur une roue couchée, toujours visible, sous
 // Mal · Moyen · Bien, par demi-heure. Vide : rien de marqué, centrée sur 7 h, jamais la nuit de la veille. Glisser note la
@@ -34,8 +35,18 @@ const ecartAuMilieu = (page, nom) => valeur(page, nom).evaluate((b) => {
   return Math.abs(r.left + r.width / 2 - (d.left + d.width / 2));
 });
 const centree = (page, nom) => expect.poll(() => ecartAuMilieu(page, nom), `${nom} au milieu`).toBeLessThanOrEqual(1);
-// Le fond du milieu de la bande (::before du groupe).
+// Le fond du milieu de la bande (::before du groupe), neutre ; l'aplat de la valeur notée (son propre ::before, v13) : son fond,
+// son ombre (l'anneau) et l'écart (px) entre ses bords et ceux de la fenêtre du milieu, quand elle est au centre.
 const fondDuMilieu = (page) => roue(page).evaluate((g) => getComputedStyle(g, '::before').backgroundColor);
+const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+const aplatNote = (g) => g.locator('[aria-pressed="true"]').evaluate((b) => {
+  const [a, f] = [getComputedStyle(b, '::before'), getComputedStyle(b.closest('.roue-choix'), '::before')];
+  const [q, r] = [b.getBoundingClientRect(), b.closest('.roue-choix').getBoundingClientRect()];
+  const n = Number.parseFloat;
+  return { fond: a.backgroundColor, anneau: a.boxShadow,
+    ecart: Math.max(Math.abs(q.left + n(a.left) - (r.left + r.width / 2 - n(f.width) / 2)), Math.abs(n(a.width) - n(f.width)),
+      Math.abs(q.top + n(a.top) - (r.top + n(f.top))), Math.abs(n(a.height) - n(f.height))) };
+});
 // L'entrée d'un jour en base (null s'il n'y en a pas), et l'heure de sa dernière écriture.
 const lue = (page, date = AUJ) => page.evaluate((d) => window.__carnet.repo.journal.lire(d), date).then((e) => e || null);
 const heures = async (page, date = AUJ) => (await lue(page, date))?.heuresSommeil ?? null;
@@ -94,7 +105,7 @@ test('glisser jusqu\'à 7 h 30 le note à l\'arrêt de la bande, 150 ms après l
   await expect(page.locator('.entete-jour')).not.toContainText('nuit');
 });
 
-test('toucher une valeur la note et la centre ; la retoucher l\'efface, et la bande revient sur 7 h ; le fond du milieu suit, en clair et en sombre', async ({ page }) => {
+test('toucher une valeur la note et la centre ; la retoucher l\'efface, et la bande revient sur 7 h ; l\'aplat d\'accent suit la valeur notée, sur la fenêtre restée neutre, en clair et en sombre', async ({ page }) => {
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     await viderBase(page);
@@ -102,8 +113,12 @@ test('toucher une valeur la note et la centre ; la retoucher l\'efface, et la ba
     await expect.poll(() => heures(page), schema).toBe(8);
     await expect(valeur(page, '8 h')).toHaveAttribute('aria-pressed', 'true');
     await centree(page, '8 h');
-    expect(await fondDuMilieu(page), schema).toBe(rgb(t.accent));
-    // Notée (v12) : sur un aplat d'accent, en 600 et en --sur-accent, lisible.
+    // Notée (v12) : sur un aplat d'accent, en 600 et en --sur-accent, lisible. v13 (relecture finale) : l'aplat et son anneau
+    // sont à la valeur, et couvrent au repos la fenêtre du milieu, qui reste neutre dessous.
+    const aplat = await aplatNote(roue(page));
+    expect([aplat.fond, aplat.anneau], schema).toEqual([rgb(t.accent), anneauDe(t)]);
+    expect(aplat.ecart, schema).toBeLessThanOrEqual(1);
+    expect(await fondDuMilieu(page), schema).toBe(rgb(t.fenetre));
     const s = await valeur(page, '8 h').evaluate((b) => ({ graisse: getComputedStyle(b).fontWeight, couleur: getComputedStyle(b).color }));
     expect(s, schema).toEqual({ graisse: '600', couleur: rgb(t['sur-accent']) });
     expect(contraste(s.couleur, rgb(t.accent)), schema).toBeGreaterThanOrEqual(4.5);
@@ -421,10 +436,11 @@ test('accessibilité : un vrai bouton par valeur, 44 × 44 au moins, sans curseu
 // Le contraste effectif des valeurs qui se voient dans la bande, le fondu des bords compris (relecture de la tâche 2 : la
 // couleur calculée ignore le masque). Le masque est lu sur une capture : la bande peinte en blanc sur un groupe noir, le
 // texte transparent, chaque colonne de la ligne du milieu donne son alpha (le blanc mêlé au noir). Pour chaque valeur dont
-// le texte se voit, l'alpha le plus bas sur l'étendue visible de ce texte mêle sa couleur à son fond (la fenêtre du
-// milieu, sinon le fond de la bande) : le contraste de ce mélange sur ce fond. Rend [{ nom, alpha, contraste }].
+// le texte se voit, l'alpha le plus bas sur l'étendue visible de ce texte mêle sa couleur à son fond (l'aplat de la valeur
+// notée, v13 ; la fenêtre du milieu ; sinon le fond de la bande) : le contraste de ce mélange sur ce fond.
+// Rend [{ nom, alpha, contraste }].
 async function sousLeMasque(page) {
-  const PEINTS = [['background', '#000'], ['box-shadow', 'none'], ['--fenetre', '#000'], ['--accent', '#000'], ['--text', 'transparent'], ['--sur-accent', 'transparent']];
+  const PEINTS = [['background', '#000'], ['box-shadow', 'none'], ['--fenetre', '#000'], ['--accent', '#fff'], ['--anneau-choix', '#fff'], ['--text', 'transparent'], ['--sur-accent', 'transparent']];
   const vues = await roue(page).evaluate((g, peints) => {
     document.activeElement?.blur();
     const d = g.querySelector('.roue-defile');
@@ -439,7 +455,7 @@ async function sousLeMasque(page) {
       if (a - de < 1) continue;
       const q = b.getBoundingClientRect();
       const auMilieu = Math.abs(q.left + q.width / 2 - (rb.left + rb.width / 2)) <= 1;
-      res.push({ nom: b.textContent, de: de - rb.left, a: a - rb.left, couleur: getComputedStyle(b).color, fond: auMilieu ? fenetre : fond });
+      res.push({ nom: b.textContent, de: de - rb.left, a: a - rb.left, couleur: getComputedStyle(b).color, fond: b.matches('[aria-pressed="true"]') ? getComputedStyle(b, '::before').backgroundColor : auMilieu ? fenetre : fond });
     }
     for (const [p, v] of peints) g.style.setProperty(p, v);
     d.style.setProperty('background', '#fff');
@@ -832,5 +848,55 @@ test('côte à côte, un toucher sur la marge grise autour de la fenêtre vise l
     await dans(groupe(page, 'Durée du sport'), sport).click();
     await expect(page.locator('.deux-colonnes [aria-pressed="true"]')).toHaveText(['Oui', contact, 'Oui', sport]);
     await auMilieu(contact, sport);
+  }
+});
+
+// v13, relecture finale : la fenêtre du milieu portait le citron d'une roue notée. La bande décalée (on corrige une durée par
+// glissement, ou le focus du clavier l'amène ailleurs), la valeur au milieu se lisait en --text sur ce citron (1,16:1 en
+// sombre), et la valeur notée, sortie de la fenêtre, en sapin sur la piste sapin (1,00:1). L'aplat est désormais à la valeur
+// notée : il part avec elle, et la fenêtre reste neutre. L'horloge arrêtée, la bande lâchée une valeur plus loin attend encore
+// sa fin (150 ms) : rien n'est écrit, et c'est l'état d'un doigt encore posé. Le contrôle global (contrastesFaibles) mesure
+// chaque valeur sur ce qui est vraiment dessous : il doit voir ce défaut s'il revient.
+test('v13 · la bande décalée d\'une valeur, en clair et en sombre : la valeur au milieu se lit sur la fenêtre neutre, la valeur notée garde son aplat d\'accent ; 4,5:1 pour les deux (la nuit, le contact, le sport), au glissement comme au focus', async ({ page }) => {
+  const CAS = [{ nom: 'Durée de la nuit', notee: '7 h 30', vers: '8 h' }, { nom: 'Comment c\'était', notee: 'Neutre', vers: 'Coûteux' }, { nom: 'Durée du sport', notee: '15 à 30 min', vers: '30 à 60 min' }];
+  // Ce que l'on lit d'une valeur : sa couleur, et le fond peint sous le centre de son texte (son aplat, la fenêtre, ou la piste).
+  const lire = (g, nom) => dans(g, nom).evaluate((b) => {
+    const r = b.closest('.roue-choix');
+    const [q, d] = [b.getBoundingClientRect(), r.getBoundingClientRect()];
+    const fenetre = getComputedStyle(r, '::before');
+    const aplat = getComputedStyle(b, '::before').backgroundColor;
+    const auMilieu = Math.abs(q.left + q.width / 2 - (d.left + d.width / 2)) < Number.parseFloat(fenetre.width) / 2;
+    const transparent = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+    return { couleur: getComputedStyle(b).color, fond: !transparent(aplat) ? aplat : auMilieu ? fenetre.backgroundColor : getComputedStyle(r).backgroundColor };
+  });
+  for (const c of CAS) {
+    for (const geste of ['glissement', 'focus']) {
+      await viderBase(page);
+      const g = groupe(page, c.nom);
+      await g.scrollIntoViewIfNeeded();
+      await dans(g, c.notee).click();
+      await expect(dans(g, c.notee)).toHaveAttribute('aria-pressed', 'true');
+      await centreeDans(g, c.notee);
+      await page.clock.runFor(1000);
+      const avant = await lue(page);
+      await figer(page);
+      if (geste === 'glissement') await glisserRoue(g, c.vers);
+      // Le focus seul n'amène pas toujours la valeur au milieu : la bande y est mise sans doigt, comme le ferait VoiceOver.
+      else await dans(g, c.vers).evaluate((b) => { b.focus(); b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+      await centreeDans(g, c.vers);
+      for (const [schema, t] of THEMES) {
+        await page.emulateMedia({ colorScheme: schema });
+        const quoi = `${c.nom} · ${geste} · ${schema}`;
+        await expect(g.locator('[aria-pressed="true"]'), `${quoi} : toujours notée`).toHaveText([c.notee]);
+        const [milieu, notee] = [await lire(g, c.vers), await lire(g, c.notee)];
+        expect(milieu, `${quoi} : au milieu`).toEqual({ couleur: rgb(t.text), fond: rgb(t.fenetre) });
+        expect(notee, `${quoi} : notée`).toEqual({ couleur: rgb(t['sur-accent']), fond: rgb(t.accent) });
+        for (const [x, v] of [['au milieu', milieu], ['notée', notee]]) expect(contraste(v.couleur, v.fond), `${quoi} : ${x}`).toBeGreaterThanOrEqual(4.5);
+        expect(await contrastesFaibles(page, `[role="group"][aria-label="${c.nom}"]`), quoi).toEqual([]);
+      }
+      // Rien n'a été écrit pendant la mesure.
+      expect(await lue(page), `${c.nom} · ${geste}`).toEqual(avant);
+      await page.clock.resume();
+    }
   }
 });

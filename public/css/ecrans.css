@@ -93,10 +93,15 @@
 .ligne-rdv-liste .ligne-valeur { font-variant-numeric: tabular-nums; }
 .soins .vide { margin: var(--esp-4) 0; }
 .entretoise { flex: 1; }
+/* Le pied de Soins › Traitement, collé au-dessus de la réserve du bas (16 au-dessus de la capsule des onglets, v13). Son fond se
+   prolonge jusqu'au bas de l'écran (::after), sous la capsule : sans lui, ce qui défile réapparaissait, coupé, entre le pied et
+   la capsule, puis sous elle (relecture finale de la v13 ; avant, le pied touchait la barre d'onglets, opaque). Il remplit la
+   réserve de la page (.soins, ci-dessous), sans l'allonger. */
 .pied-collant {
   position: sticky; bottom: var(--reserve-onglets); margin: 0 calc(-1 * var(--marge)); padding: 12px var(--marge);
   background: var(--bg); border-top: 1px solid var(--line); font-size: var(--t-note); line-height: 1.4; color: var(--text-2); text-align: center;
 }
+.pied-collant::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--reserve-onglets); background: var(--bg); }
 .soins { padding-bottom: var(--reserve-onglets); min-height: 100dvh; }
 
 /* Trois onglets sur 390 px : « Rendez-vous » reste sur une ligne. */
@@ -583,8 +588,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
    haute que sa voisine décalerait les Oui / Non, alignés depuis la v7. Au texte par défaut, cela fait 44,8 px au lieu de
    44. L'une sous l'autre, chacune garde sa hauteur. */
 .aujourdhui .deux-colonnes { container: paire / inline-size; }
-.deux-colonnes .roue-choix { --l-roue: 100%; }
-.deux-colonnes .roue-choix::before { width: calc(100% - 16px); }
+.deux-colonnes .roue-choix { --l-roue: 100%; --retrait-cote: 8px; }
 .deux-colonnes .roue-valeur { padding-inline: 14px; text-wrap: balance; }
 @container paire (min-width: calc(16.6em + 8px)) {
   .deux-colonnes .roue-valeur { min-height: max(var(--cible), calc(2 * 1.15em + 8px)); }

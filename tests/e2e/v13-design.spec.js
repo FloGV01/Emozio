@@ -653,6 +653,75 @@ test('v13 · les capsules ne recouvrent aucun contrôle : au bout du défilement
   }
 });
 
+// Relecture finale : Soins › Traitement a un pied collant, opaque, posé sur la réserve du bas, donc 16 au-dessus de la capsule des
+// onglets. Rien ne le prolongeait : ce qui défile réapparaissait, coupé, entre le pied et la capsule, puis sous la capsule
+// (« + Changement » dès l'ouverture à 375). Deux captures du bas de l'écran, sous le pied, avec le contenu de la page puis sans
+// lui (invisible, à la même place) : le même dessin, au pixel près, à chaque hauteur de défilement. La capture glisse une feuille
+// de style dans la page (WebKit), que la CSP refuse : ce test passe outre, il ne lit que le rendu.
+test.describe('sous le pied collant', () => {
+  test.use({ bypassCSP: true });
+  test('v13 · Soins › Traitement : rien du contenu ne se voit entre le pied collant et la capsule des onglets, ni sous elle ; à 390 et 375, en clair et en sombre, du texte par défaut à 33 px', async ({ page }) => {
+    test.setTimeout(90000);
+    await verserControle(page);
+    await page.evaluate(async () => {
+      for (let i = 10; i < 20; i += 1) await window.__carnet.repo.traitements.creer({ date: `2026-08-${i}`, changement: `Comprimé B : essai ${i}`, effetsSecondaires: [], effetRessenti: 'effetRessenti:mieux' });
+    });
+    await aller(page, '#/soins');
+    await groupe(page, 'Soins').getByRole('button', { name: 'Traitement' }).click();
+    const pied = page.locator('.pied-collant');
+    await expect(pied).toBeVisible();
+    const cacher = (oui) => page.evaluate((o) => { for (const e of document.querySelectorAll('.soins > *:not(.pied-collant, .barre-haut)')) e.style.visibility = o ? 'hidden' : ''; }, oui);
+    let passes = 0;
+    for (const [largeur, hauteur] of [[390, 844], [375, 667]]) {
+      await page.setViewportSize({ width: largeur, height: hauteur });
+      for (const [schema] of THEMES) {
+        await page.emulateMedia({ colorScheme: schema });
+        for (const taille of [17, 33]) {
+          await page.evaluate((t) => { document.documentElement.style.fontSize = t === 17 ? '' : `${t}px`; }, taille);
+          for (const y of [0, 130, 260, 100000]) {
+            await defiler(page, y);
+            await stabiliser(page);
+            const quoi = `${largeur} · ${schema} · ${taille} px · défilé de ${y}`;
+            const m = await page.evaluate(() => {
+              const [p, n] = [document.querySelector('.pied-collant').getBoundingClientRect(), document.querySelector('.bas-flottant .onglets').getBoundingClientRect()];
+              const dessous = [...document.querySelectorAll('.soins a, .soins button, .soins li, .soins p:not(.pied-collant)')].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > p.bottom + 1 && r.top < innerHeight; });
+              return { bas: p.bottom, capsule: n.top, dessous: dessous.length };
+            });
+            expect(m.capsule - m.bas, `${quoi} : le pied est au-dessus de la capsule`).toBeGreaterThanOrEqual(15.5);
+            if (m.dessous) passes += 1;
+            const haut = Math.ceil(m.bas);
+            const photo = { clip: { x: 0, y: haut, width: largeur, height: hauteur - haut }, scale: 'css', caret: 'initial' };
+            const avec = await page.screenshot(photo);
+            await cacher(true);
+            const sans = await page.screenshot(photo);
+            await cacher(false);
+            const differents = await page.evaluate(async (b64) => {
+              const lire = async (b) => {
+                const image = await createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+                const toile = document.createElement('canvas');
+                [toile.width, toile.height] = [image.width, image.height];
+                const k = toile.getContext('2d');
+                k.drawImage(image, 0, 0);
+                return k.getImageData(0, 0, image.width, image.height).data;
+              };
+              const [a, s] = [await lire(b64[0]), await lire(b64[1])];
+              let n = 0;
+              for (let i = 0; i < a.length; i += 4) if (Math.max(...[0, 1, 2].map((k) => Math.abs(a[i + k] - s[i + k]))) > 1) n += 1;
+              return n;
+            }, [avec.toString('base64'), sans.toString('base64')]);
+            expect(differents, `${quoi} : pixels du contenu vus sous le pied`).toBe(0);
+          }
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      }
+    }
+    // Le contrôle voit bien quelque chose : presque partout, du contenu passe sous le pied (au bout de la page, rien n'y reste).
+    expect(passes, 'des mesures avec du contenu derrière le pied').toBeGreaterThanOrEqual(20);
+    // Le pied n'ajoute rien à la page : au bout du défilement, il reste à sa place, la page s'arrête à sa réserve.
+    expect(await page.evaluate(() => Math.round(document.documentElement.scrollHeight - document.querySelector('.soins').getBoundingClientRect().bottom - scrollY))).toBe(0);
+  });
+});
+
 test('v13 · le bas d\'écran : la capsule des onglets (64, rayon 32) à 14 du bas (22 avec la barre d\'accueil), 12 des bords ; sur Aujourd\'hui seulement, la rangée d\'actions (52) 10 au-dessus ; les trous et le dégradé prennent les touchers', async ({ page }) => {
   await verserControle(page);
   const mesure = () => page.evaluate(() => {

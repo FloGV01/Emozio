@@ -118,8 +118,9 @@ const tirets = (page) => page.evaluate(() => [...document.querySelectorAll('body
 // sur son gris clair en clair depuis la v11, couleur du texte dans Réglages). Relecture de la tâche 8 : cet anneau ne vaut coche que s'il se voit, un contour plein
 // d'au moins 2 px, à 2 px au moins du disque, à 3:1 au moins sur son fond (le premier ancêtre opaque, comme plus haut).
 // L'épingle allumée (v10) a sa forme aussi : son dessin se remplit ; sa couleur est mesurée par `epinglesFaibles`. La valeur
-// notée d'une roue (v11) aussi : sa place au milieu de la bande (à 1 px près), sur la fenêtre (v12 : un aplat d'accent,
-// .notee) et sa graisse de 600 au moins (700 jusqu'à la v11).
+// notée d'une roue (v11) aussi : sa place au milieu de la bande (à 1 px près), sa graisse de 600 au moins (700 jusqu'à la
+// v11) et son aplat, son ::before (v13, relecture finale ; la fenêtre du milieu avant), à 3:1 au moins sur la piste, par sa
+// couleur ou par son anneau, comme tout autre choix fait.
 const sansCoche = (page) => page.evaluate(() => {
   const rgba = (c) => {
     const m = /rgba?\(([^)]+)\)/.exec(c || '');
@@ -145,6 +146,14 @@ const sansCoche = (page) => page.evaluate(() => {
     const f = fond(b.parentElement);
     return ratio([0, 1, 2].map((i) => c[3] * c[i] + (1 - c[3]) * f[i]), f) >= 3;
   };
+  // Un choix fait se détache de ce qui l'entoure : son aplat à 3:1 au moins, sinon son anneau intérieur de 2 px au moins, à 3:1.
+  const aplatVu = (s, autour) => {
+    const aplat = rgba(s.backgroundColor);
+    if (aplat && aplat[3] >= 0.99 && ratio(aplat, autour) >= 3) return true;
+    const m = /(rgba?\([^)]+\)) 0px 0px 0px ([\d.]+)px inset/.exec(s.boxShadow);
+    const c = m && rgba(m[1]);
+    return Boolean(c && c[3] >= 0.99 && parseFloat(m[2]) >= 2 && ratio(c, autour) >= 3);
+  };
   return [...document.querySelectorAll('[aria-pressed="true"]')].filter((b) => {
     if (b.getBoundingClientRect().width < 1 || b.closest('.visuellement-cache') || b.classList.contains('question-case')) return false;
     if (b.classList.contains('bulle-mot')) {
@@ -156,7 +165,7 @@ const sansCoche = (page) => page.evaluate(() => {
     if (b.classList.contains('epingle') && getComputedStyle(b.querySelector('svg')).fill !== 'none') return false;
     if (b.classList.contains('roue-valeur')) {
       const [d, r] = [b.closest('.roue-defile').getBoundingClientRect(), b.getBoundingClientRect()];
-      if (Math.abs(r.left + r.width / 2 - (d.left + d.width / 2)) <= 1 && b.closest('.roue-choix.notee') && Number(getComputedStyle(b).fontWeight) >= 600) return false;
+      return !(Math.abs(r.left + r.width / 2 - (d.left + d.width / 2)) <= 1 && Number(getComputedStyle(b).fontWeight) >= 600 && aplatVu(getComputedStyle(b, '::before'), fond(b)));
     }
     if (b.closest('.moment-plein')) {
       const svg = b.querySelector(':scope > .coche svg');
@@ -164,12 +173,7 @@ const sansCoche = (page) => page.evaluate(() => {
     }
     const s = getComputedStyle(b);
     if (Number(s.fontWeight) < 600) return true;
-    const autour = fond(b.parentElement);
-    const aplat = rgba(s.backgroundColor);
-    if (aplat && aplat[3] >= 0.99 && ratio(aplat, autour) >= 3) return false;
-    const m = /(rgba?\([^)]+\)) 0px 0px 0px ([\d.]+)px inset/.exec(s.boxShadow);
-    const c = m && rgba(m[1]);
-    return !(c && c[3] >= 0.99 && parseFloat(m[2]) >= 2 && ratio(c, autour) >= 3);
+    return !aplatVu(s, fond(b.parentElement));
   }).map((b) => b.textContent.trim().slice(0, 30));
 });
 
@@ -584,6 +588,10 @@ const pilulesDefaites = (page) => page.evaluate((sel) => {
     const rayons = coins(getComputedStyle(e));
     if (rayons.some((r) => r !== '999px')) fautes.add(`${nom} : ${[...new Set(rayons)].join(' ')}`);
     if (e.matches('.roue-choix') && coins(getComputedStyle(e, '::before')).some((r) => r !== '999px')) fautes.add(`${nom}::before`);
+    // L'aplat de la valeur notée d'une roue (v13, relecture finale : il est à elle, la fenêtre reste neutre).
+    for (const v of e.matches('.roue-choix') ? e.querySelectorAll('.roue-valeur[aria-pressed="true"]') : []) {
+      if (coins(getComputedStyle(v, '::before')).some((r) => r !== '999px')) fautes.add(`${nom} › .roue-valeur::before`);
+    }
   }
   return [...fautes];
 }, PILULES_PLANCHE);
