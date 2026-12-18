@@ -1,6 +1,7 @@
-import { html, useLayoutEffect, useRef } from '../lib.js';
+import { html, Fragment, useLayoutEffect, useRef } from '../lib.js';
 import { Icones } from '../icones.js';
 import { formaterJourComplet } from '../../domain/dates.js';
+import { BarreHaut, useGrandTitre } from './grand-titre.js';
 
 const majusculeInitiale = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -27,6 +28,10 @@ const majusculeInitiale = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 // lu au rendu, avant que le DOM change : quand l'en-tête raccourcit en bas de la page, le navigateur a déjà remonté la page
 // (elle est plus courte), et un défilement relatif l'aurait remontée deux fois. Arrondi : WebKit tronque le défilement au
 // pixel, et l'écart s'ajoutait à chaque panne.
+// v13 (spec §3.4) : plus de bandeau teinté ; l'en-tête est posé sur le fond de la page, et le grand titre se range dans la
+// barre du haut (grand-titre.js), comme sur les autres écrans. « ‹ Retour » d'un jour ouvert depuis l'Historique y est
+// déplacé ; aujourd'hui, la barre ne porte que le titre compact. La ligne « Encore jeudi », le message d'échec, la région
+// « Enregistré » et la compensation du défilement ne changent pas.
 export function EnteteJour({ date, aujourdhui, surAller, indicateur, surRetour, veille = null }) {
   const estAujourdhui = date === aujourdhui;
   const surDate = (e) => {
@@ -36,6 +41,8 @@ export function EnteteJour({ date, aujourdhui, surAller, indicateur, surRetour, 
   };
   const echec = indicateur === 'echec';
   const refEntete = useRef(null);
+  const refTitre = useRef(null);
+  useGrandTitre(refTitre);
   // Ce qui est sous la ligne du titre au dernier rendu peint, l'état du message, et le défilement juste avant qu'il change.
   const dessous = useRef({ echec, hauteur: null, defile: 0 });
   if (dessous.current.echec !== echec) dessous.current.defile = window.scrollY;
@@ -56,21 +63,25 @@ export function EnteteJour({ date, aujourdhui, surAller, indicateur, surRetour, 
   const grand = estAujourdhui ? "Aujourd'hui" : mots.slice(0, -1).join(' ');
   // Le chevron suit le dernier mot du sur-titre, sans s'en séparer quand il passe à la ligne (grand texte).
   const dernier = sur[sur.length - 1];
-  return html`<header class="entete-jour" ref=${refEntete}>
-    ${surRetour && html`<div class="barre-retour">
-      <button type="button" class="retour" onClick=${surRetour}>${Icones.retour({ trait: 2 })}Retour</button>
-    </div>`}
-    <div class="ligne-jour">
-      <div class="titre-jour">
-        <h1 aria-label=${estAujourdhui ? `Aujourd'hui, ${jour}` : jour}><span class="grand-titre">${grand}${estAujourdhui && html`<span class="virgule-lue">, </span>`}</span><span class="sur-titre">${sur.slice(0, -1).map((m) => `${m} `)}<span class="fin-titre">${dernier}${Icones.chevronBas({ trait: 2.6 })}</span></span></h1>
-        <input type="date" class="choix-date" aria-label="Choisir une date" value=${date} max=${aujourdhui} onChange=${surDate} />
+  return html`<${Fragment}>
+    <${BarreHaut} titre=${grand} flottante=${!surRetour}>
+      ${surRetour && html`<div class="barre-retour">
+        <button type="button" class="retour" onClick=${surRetour}>${Icones.retour({ trait: 2 })}Retour</button>
+      </div>`}
+    </${BarreHaut}>
+    <header class="entete-jour" ref=${refEntete}>
+      <div class="ligne-jour">
+        <div class="titre-jour">
+          <h1 ref=${refTitre} aria-label=${estAujourdhui ? `Aujourd'hui, ${jour}` : jour}><span class="grand-titre">${grand}${estAujourdhui && html`<span class="virgule-lue">, </span>`}</span><span class="sur-titre">${sur.slice(0, -1).map((m) => `${m} `)}<span class="fin-titre">${dernier}${Icones.chevronBas({ trait: 2.6 })}</span></span></h1>
+          <input type="date" class="choix-date" aria-label="Choisir une date" value=${date} max=${aujourdhui} onChange=${surDate} />
+        </div>
+        <div class="navs-jour">
+          <button type="button" class="nav-jour" aria-label="Jour précédent" onClick=${() => surAller('precedent')}>${Icones.retour({ trait: 2.2 })}</button>
+          <button type="button" class="nav-jour" aria-label="Jour suivant" disabled=${estAujourdhui} onClick=${() => surAller('suivant')}>${Icones.chevron({ trait: 2.2 })}</button>
+        </div>
       </div>
-      <div class="navs-jour">
-        <button type="button" class="nav-jour" aria-label="Jour précédent" onClick=${() => surAller('precedent')}>${Icones.retour({ trait: 2.2 })}</button>
-        <button type="button" class="nav-jour" aria-label="Jour suivant" disabled=${estAujourdhui} onClick=${() => surAller('suivant')}>${Icones.chevron({ trait: 2.2 })}</button>
-      </div>
-    </div>
-    ${!echec && veille && html`<p class="sous-jour">${veille}</p>`}
-    <p class=${echec ? 'sous-jour echec' : 'visuellement-cache'} role="status" aria-live="polite">${indicateur === 'ok' ? 'Enregistré' : echec ? "Enregistrement impossible pour l'instant, nouvel essai en cours." : ''}</p>
-  </header>`;
+      ${!echec && veille && html`<p class="sous-jour">${veille}</p>`}
+      <p class=${echec ? 'sous-jour echec' : 'visuellement-cache'} role="status" aria-live="polite">${indicateur === 'ok' ? 'Enregistré' : echec ? "Enregistrement impossible pour l'instant, nouvel essai en cours." : ''}</p>
+    </header>
+  </${Fragment}>`;
 }

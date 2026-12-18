@@ -1,9 +1,9 @@
 // Émotion du moment (v9, spec §4, §7 et §13 ; v8 : la carte dans un panneau, v7 : la roue en familles, « Humeur du
 // moment » de la v4 à la v6.1) : comme How We Feel, en plein écran, sans barre d'onglets ni en-tête de l'app. Sur fond
 // noir dans les deux thèmes jusqu'à la v10 ; depuis la v11 (spec §9), l'écran suit le thème du système, par le CSS seul
-// (ecrans.css, jetons --moment-*) : en sombre, le fond sombre de l'app (le noir de How We Feel jusqu'à la v12, la base
-// pétrole depuis la v12.1) ; en clair, le fond d'Aujourd'hui, et le mot choisi en noir sur une capsule de la couleur de sa
-// case.
+// (ecrans.css, jetons --moment-*). Son fond est celui de la v12.1 (--moment-fond, #f8f9fa en clair, #080b0d en sombre ; le
+// noir de How We Feel en sombre jusqu'à la v12), gelé depuis la v13 : ce n'est plus celui de l'app. En clair, le mot choisi
+// est en noir sur une capsule de la couleur de sa case.
 // - Écran 1 : ✕, le titre, les quatre bulles (ui/composants/quatre-bulles.js) et, dessous, « Maintenant ▾ », qui ouvre
 //   les heures de « C'était vers… » (heuresVers). Toucher une bulle n'écrit rien : il ouvre la carte, sur sa zone.
 // - Écran 2 : la carte (ui/composants/carte-emotions.js), ← vers l'écran 1. Toucher un mot écrit le relevé tout de suite
@@ -68,7 +68,7 @@ import { titreElement } from '../../domain/entrees-bien-etre.js';
 import { pourAffichage } from '../../domain/typographie.js';
 import { versHash } from '../../routeur.js';
 import { couleurLisible } from '../carte-geometrie.js';
-import { usePleinEcran } from '../composants/parcours.js';
+import { FOND_EMOTION, useBarreEtat, usePleinEcran } from '../composants/parcours.js';
 import { useGesteRetour } from '../composants/geste-retour.js';
 import { QuatreBulles } from '../composants/quatre-bulles.js';
 import { CarteEmotions, motsColores } from '../composants/carte-emotions.js';
@@ -148,6 +148,7 @@ function PourCeMoment({ exercices, ariaGarde, surExercice }) {
 // `id` : le relevé rouvert (#/moment/ID) ; sans lui, un relevé neuf (#/moment).
 export function Moment({ id = null }) {
   usePleinEcran();
+  useBarreEtat(FOND_EMOTION);
   // Le message de l'écran d'avant, quel qu'il soit, se ferme avant que cet écran-ci soit peint : il n'y paraît pas, même
   // un instant. Son « Annuler » ne manque pas ici : un relevé rouvert se supprime de l'écran 3, et un relevé noté juste
   // avant se rouvre depuis Ma journée.
@@ -407,7 +408,7 @@ export function Moment({ id = null }) {
         <h1 class="titre-mot" ref=${titre} tabindex="-1">Mon mot</h1>
         <${FormulaireMot} idBase=${vue.id ? `mot-${vue.id.replace(/:/g, '-')}` : 'mot-neuf'} mot=${mot} cree=${Boolean(sien)} enGarde=${enGarde}
           surZone=${choisirZoneDuMot} surNom=${(libelle) => completerMot({ libelle })}
-          surFamille=${(famille) => completerMot({ famille })} surDefinition=${(texte) => completerMot({ definition: texte })} />
+          surFamille=${(famille) => completerMot({ famille })} surDefinition=${(texte) => completerMot({ definition: texte })} coche=${true} />
       </div>
       ${sien && html`<div class="pied-mot">
         <button type="button" class="continuer" aria-label="Continuer" aria-disabled=${ariaGarde}
@@ -445,7 +446,7 @@ export function Moment({ id = null }) {
           <h2 class="titre-faisais" id="titre-faisais">${Icones.ceQueJeFaisais()}<span>Ce que je faisais</span></h2>
           ${donnees && html`<div class="choix-faisais" aria-disabled=${ariaGarde}>
             <${PastillesMultiples} etiquette="Ce que je faisais" options=${options(donnees.items, 'activiteMoment', releve.faisais)}
-              valeurs=${releve.faisais} surChoix=${choisirFaisais} />
+              valeurs=${releve.faisais} surChoix=${choisirFaisais} coche=${true} />
           </div>`}
         </section>
         ${exercices.length > 0 && html`<${PourCeMoment} exercices=${exercices} ariaGarde=${ariaGarde} surExercice=${lancerExercice} />`}

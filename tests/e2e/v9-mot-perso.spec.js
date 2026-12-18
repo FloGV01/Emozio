@@ -19,7 +19,8 @@ import { energieDe } from '../../public/js/domain/carte-roue.js';
 // #080b0d et #f8f9fa en v12.1).
 const J = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgbJ = (hex) => `rgb(${canaux(hex).join(', ')})`;
-const FONDS_MOMENT = { dark: rgbJ(J.sombre.bg), light: rgbJ(J.clair.bg) };
+// v13 : les écrans de l'émotion gardent le fond de la v12.1 (--moment-fond), quand --bg passe à la palette A.
+const FONDS_MOMENT = { dark: rgbJ(J.sombre['moment-fond']), light: rgbJ(J.clair['moment-fond']) };
 const releves = (page) => () => page.evaluate(() => window.__carnet.repo.humeurs.tous());
 const lirePerso = (page) => () => page.evaluate(() => window.__carnet.repo.meta.lire('motsPerso'));
 const ecrirePerso = (page, perso) => page.evaluate((p) => window.__carnet.repo.meta.ecrire('motsPerso', p), perso);
@@ -330,6 +331,11 @@ const debordements = (page, selecteur) => page.evaluate((sel) => {
   return [...new Set(fautes)];
 }, selecteur);
 
+// Les libellés des petites bulles s'ajustent dans un effet, donc juste après le premier affichage (16,2 px puis 12,5 px à 23 px
+// de texte, 14 ms plus tard, mesuré image par image) : chaque mesure attend cet ajustement. L'exigence ne change pas : aucun
+// débordement, à la fin.
+const sansDebordement = (page, selecteur, message) => expect.poll(() => debordements(page, selecteur), { message }).toEqual([]);
+
 test('point de vigilance 2 : en très grand texte (17 à 23), la loupe et l\'écran du mot tiennent en largeur, les libellés des petites bulles dans leur disque', async ({ page }) => {
   test.setTimeout(90000);
   await ecrirePerso(page, { [FLOTTANT]: { ...DEUX_MOTS[FLOTTANT], definition: 'Une sensation lente et diffuse, comme un brouillard qui reste posé sur tout ce que je fais depuis le matin.' } });
@@ -339,13 +345,13 @@ test('point de vigilance 2 : en très grand texte (17 à 23), la loupe et l\'éc
     await loupe(vue).click();
     await champLoupe(vue).fill('e');
     await page.evaluate(() => document.fonts.ready);
-    expect(await debordements(page, '.ecran-loupe *'), `loupe, ${taille} px`).toEqual([]);
+    await sansDebordement(page, '.ecran-loupe *', `loupe, ${taille} px`);
     await champLoupe(vue).fill('Un mot à soi au nom vraiment très long');
     await ajouterMot(vue).click();
     await couleurMot(vue, 'rouge').click();
     await expect(familleMot(vue, 'Surprise')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    expect(await debordements(page, '.ecran-mot *'), `mot à soi, ${taille} px`).toEqual([]);
+    await sansDebordement(page, '.ecran-mot *', `mot à soi, ${taille} px`);
     await continuer(vue).click();
     await continuer(vue).click();
     await terminer(vue).click();
@@ -362,7 +368,7 @@ test('point de vigilance 2 : en très grand texte (17 à 23), la loupe et l\'éc
   const mesMots = page.getByRole('region', { name: 'Mes mots', exact: true });
   await mesMots.getByRole('button', { name: /^Flottant/ }).click();
   await page.evaluate(() => document.fonts.ready);
-  expect(await debordements(page, '.mes-mots *'), 'Mes mots, 23 px').toEqual([]);
+  await sansDebordement(page, '.mes-mots *', 'Mes mots, 23 px');
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
 });
 

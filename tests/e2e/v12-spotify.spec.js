@@ -291,11 +291,12 @@ test('une demande qui attend son retour : Mes refuges, vide puis plein, mène au
   await collerCode(page).click();
   await expect(champCode(page)).toBeVisible();
   expect(await adresse(page)).toBe('/#/refuges/reglages');
-  // Plein : seul, sous l'en-tête, avant les cartes ; le retour des réglages y ramène.
+  // Plein : seul, sous l'en-tête, avant les cartes ; le retour des réglages y ramène. (v13 : la barre du haut, premier enfant de
+  // main, n'est pas du contenu : l'ordre se lit sans elle.)
   await ecrireMeta(page, 'refuges', { titres: 'Pluie lente', playlists: [{ nom: 'Détente', lien: lienS(1), source: 'spotify', morceaux: gardes(1, 3) }] });
   await ouvrirRefuges(page);
   await expect(liensMorceaux(page)).toHaveCount(3);
-  expect(await ecran(page).evaluate((m) => [...m.children].map((e) => e.className)).then((c) => c.slice(0, 3)))
+  expect(await ecran(page).evaluate((m) => [...m.children].filter((e) => !e.classList.contains('barre-haut')).map((e) => e.className)).then((c) => c.slice(0, 3)))
     .toEqual(['entete-pousse', 'btn-lien coller-code', 'lignes-playlists']);
   expect((await collerCode(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
   await collerCode(page).click();
@@ -547,7 +548,7 @@ test.describe('avec Spotify simulé', () => {
       await ecrireMeta(page, 'refuges', avant);
       demandes.regler({ morceaux });
       await listeDuCompte(page);
-      // La playlist suivie a sa coche dans la liste ; une autre se touche.
+      // La playlist suivie est choisie dans la liste (aria-pressed ; v13 : sans coche) ; une autre se touche.
       await expect(groupeSpotify(page).getByRole('button', { pressed: true })).toHaveCount(0);
       await choix(page, 'Pour souffler').click();
       await expect(statut(page)).toHaveText(PAS_A_TOI);
@@ -567,7 +568,7 @@ test.describe('avec Spotify simulé', () => {
     const avant = { titres: 'Pluie lente', playlists: [{ nom: 'Collée', lien: `spotify:playlist:${id('sp1')}`, source: null, morceaux: gardes(1, 2) }] };
     await ecrireMeta(page, 'refuges', avant);
     await listeDuCompte(page);
-    // La ligne collée est la playlist suivie : la même, dans la liste, a sa coche.
+    // La ligne collée est la playlist suivie : la même, dans la liste, est choisie (v13 : sans coche).
     await expect(groupeSpotify(page).getByRole('button', { pressed: true })).toHaveText(['Pour souffler']);
     await choix(page, 'Pour dormir').click();
     await expect(statut(page)).toHaveText(N_ABOUTI);
@@ -807,7 +808,7 @@ test.describe('avec Spotify simulé', () => {
     await expect(groupeSpotify(page).getByRole('button')).toHaveCount(4);
     expect(demandes.jeton).toHaveLength(1);
     expect(Object.fromEntries(new URLSearchParams(demandes.jeton[0].corps))).toMatchObject({ code: 'code-colle', code_verifier: VERIFIER, client_id: FACTICE });
-    // Fini : la demande et le champ partent ; la playlist suivie a sa coche.
+    // Fini : la demande et le champ partent ; la playlist suivie est choisie (v13 : sans coche).
     await expect(champCode(page)).toHaveCount(0);
     expect(await attente(page)).toBeNull();
     expect(await toutCeQuiEstGarde(page)).not.toContain('jeton-de-test');

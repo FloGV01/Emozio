@@ -1,4 +1,6 @@
 // Racine de l'interface : route courante, onglets, bandeau de mise à jour, toast.
+// v13 (spec §3.4) : le bas d'écran flotte (.bas-flottant, hors de main) : un dégradé qui part du fond de la page, la capsule
+// des onglets, et sur Aujourd'hui la rangée d'actions, rendue par l'écran (aujourdhui.js), posée 10 px au-dessus.
 import { html, useEffect, useState } from './ui/lib.js';
 import { etatApp } from './store.js';
 import { lireRoute, ongletDe } from './routeur.js';
@@ -125,6 +127,6 @@ export function App({ guide, codeSpotify }) {
     ${etat.majDisponible && !etat.parcoursOuvert && html`<${BandeauMaj} surRecharger=${appliquerMaj} />`}
     ${rendu(route.params)}
     <${Toast} toast=${etat.toast} enHaut=${toastEnHaut} />
-    ${!etat.parcoursOuvert && html`<${BarreOnglets} actif=${ongletDe(route.nom)} />`}
+    ${!etat.parcoursOuvert && html`<div class="bas-flottant"><${BarreOnglets} actif=${ongletDe(route.nom)} /></div>`}
   </div>`;
 }

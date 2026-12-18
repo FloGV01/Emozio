@@ -5,7 +5,7 @@
 .ecran {
   flex: 1;
   padding: calc(4px + var(--zone-haut)) calc(var(--marge) + var(--zone-droite))
-           calc(100px + var(--zone-bas)) calc(var(--marge) + var(--zone-gauche));
+           var(--reserve-onglets) calc(var(--marge) + var(--zone-gauche));
   display: flex; flex-direction: column;
 }
 .discret { color: var(--text-2); font-size: var(--t-note); }
@@ -14,6 +14,70 @@
   font-size: var(--t-section); letter-spacing: var(--ls-section); text-transform: uppercase; color: var(--text-2);
   font-weight: 700; margin-bottom: 10px;
 }
+
+/* ---------- Barre du haut (v13, spec §3.4, grand-titre.js) ---------- */
+/* Collée en haut de l'écran (sous le bandeau « Nouvelle version prête » quand il est là : --h-bandeau, bandeau-maj.js), bord à
+   bord, zone sûre comprise, 44 sous elle. Ses marges annulent celles de main (--haut-parent : la marge du haut de main ;
+   --ecart-parent : son écart, lus par grand-titre.js) : sur un écran poussé, le titre reste où il était (2 sous la rangée
+   « ‹ Retour »), et la barre grandit avec « Retour » en grand texte ; sur un onglet (.flottante), elle ne prend aucune place
+   et passe sur le haut de l'écran. Le verre vient avec le titre rangé (--p-titre, de 0 à 1, entre 30 et 48 px de
+   défilement) : avant, un écran poussé a le fond de la page (ce qui défile passe dessous sans se mêler à « Retour »), un
+   onglet rien (son grand titre est dessous). Aucune transition : la barre suit le défilement image par image. Tâche 5 : son
+   verre est --verre-barre, plus dense que le verre fin des capsules (tokens.css) ; avec « Augmenter le contraste », la barre
+   rangée prend un filet net de 1,5 en --text-2 sous elle. */
+.barre-haut {
+  --haut-parent: calc(4px + var(--zone-haut)); --ecart-parent: 0px;
+  position: sticky; top: var(--h-bandeau); z-index: 8;
+  display: flex; align-items: center; min-height: calc(var(--zone-haut) + var(--h-barre-haut));
+  margin: calc(-1 * var(--haut-parent)) calc(-1 * (var(--marge) + var(--zone-droite)))
+          calc(var(--haut-parent) - var(--zone-haut) + 2px - var(--ecart-parent)) calc(-1 * (var(--marge) + var(--zone-gauche)));
+  padding: var(--zone-haut) calc(var(--marge) + var(--zone-droite)) 0 calc(var(--marge) + var(--zone-gauche));
+  background: color-mix(in srgb, var(--verre-barre) calc(var(--p-titre) * 100%), var(--bg));
+  -webkit-backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
+  backdrop-filter: blur(calc(var(--p-titre) * 24px)) saturate(calc(1 + var(--p-titre) * .8));
+}
+.barre-haut.flottante {
+  margin-bottom: calc(var(--haut-parent) - var(--zone-haut) - var(--h-barre-haut) - var(--ecart-parent));
+  background: color-mix(in srgb, var(--verre-barre) calc(var(--p-titre) * 100%), transparent);
+  pointer-events: none;
+}
+/* Rangée, la barre prend les touchers (rien ne se touche à travers le verre) ; avant, ils passent au grand titre. */
+.app[data-titre-replie] .barre-haut.flottante { pointer-events: auto; }
+.barre-haut > .barre-retour { flex: 1; min-width: 0; position: relative; z-index: 1; }
+/* Le titre compact, caché aux lecteurs d'écran (le h1 garde le nom), centré sur les 44 du bas de la barre, coupé d'une
+   ellipse plutôt que de passer sous « Retour » ou le côté droit. Sa boîte s'arrête à --retrait-titre des deux bords (centré) :
+   la place de « ‹ Retour » et du côté droit (« Modifier », « Enregistré »), qui grandissent avec le texte. Mesuré dans WebKit
+   (relecture de la tâche 2), du bord de l'écran, --t-corps de 16 à 50 px (texte de 17 à 53) : « Retour » finit à 47 + 2,7
+   --t-corps, « Modifier » commence à 30 + 3,4 --t-corps de l'autre bord, « Enregistré » à 9 + 4 --t-corps ; 36 + 3,5
+   --t-corps (92 au moins) les couvre tous. Sur un onglet (.flottante), rien d'autre dans la barre : la marge seule. Sa
+   taille s'arrête à 20 px, comme le titre d'une barre d'iOS (le h1, lui, suit le texte) ; plus étroit que trois lettres
+   (le très grand texte), il se tait plutôt que de montrer une ellipse seule ; le grand titre ne s'efface alors pas (grand-titre.js,
+   relecture de la tâche 5) : il passe entier sous la barre, et un titre se voit toujours. */
+.titre-compact {
+  --retrait-titre: calc(max(var(--zone-gauche), var(--zone-droite)) + max(92px, calc(36px + 3.5 * var(--t-corps))));
+  container: titre-compact / inline-size;
+  position: absolute; left: var(--retrait-titre); right: var(--retrait-titre); bottom: 0; height: var(--h-barre-haut);
+  font-size: min(var(--t-corps), 20px); line-height: var(--h-barre-haut); font-weight: 600; text-align: center; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: var(--p-titre); pointer-events: none;
+}
+.barre-haut.flottante .titre-compact { --retrait-titre: calc(var(--marge) + max(var(--zone-gauche), var(--zone-droite))); }
+@container titre-compact (max-width: 3em) { .titre-compact > span { display: none; } }
+/* Un champ qui reçoit le focus (clavier, VoiceOver) ou qu'on fait venir à l'écran s'arrête sous la barre, jamais dessous ; et,
+   là où les capsules du bas flottent, au-dessus de leur dégradé (Aujourd'hui, qui en a deux, garde --reserve-actions :
+   ecrans.css, au sélecteur plus lourd). */
+html { scroll-padding-top: calc(var(--zone-haut) + var(--h-barre-haut)); }
+html:has(.bas-flottant) { scroll-padding-bottom: var(--reserve-onglets); }
+/* Un écran à « ‹ Retour » : dès 35 px de texte, sa ligne passe les 44 et fait grandir la barre ; tout ce qui se cale sous elle
+   la suit, sans mesure en JS : le sélecteur collé de Comprendre (ecrans.css), un repli ouvert, et le focus. Corrections
+   d'après la relecture finale (17/12) : calés à 44, ils passaient sous elle de 7 à 23 px. Le focus a sa hauteur en em : sur
+   la racine, WebKit compte un rem à 16 px quelle que soit la taille du texte (--t-corps, .941rem, y vaut donc .941em). */
+html:has(.barre-haut > .barre-retour) {
+  --h-barre-haut: max(44px, calc(var(--t-corps) * var(--l-corps)));
+  scroll-padding-top: calc(var(--zone-haut) + max(44px, calc(.941em * var(--l-corps))));
+}
+/* Le grand titre s'efface entre 14 et 44 px de défilement (--p-grand-titre) : jamais deux titres pleins ; il reste entier quand
+   le titre compact se tait (grand-titre.js). */
+.entete-onglet > .titre-onglet, .entete-pousse > .titre-ecran, .titre-jour h1 { opacity: calc(1 - var(--p-grand-titre)); }
 
 /* En-têtes */
 .entete-onglet { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--esp-2); margin-bottom: 14px; }
@@ -32,16 +96,30 @@
 /* Carte : --surface sans bordure, rayon 24 (--r-carte) ; un choix non fait y a la couleur de la carte (--fond-choix, v12.1),
    seul son contour le détache, comme sur le fond. */
 .carte { background: var(--surface); border-radius: var(--r-carte); padding: 14px 16px; }
-.carte-groupe { padding: 0; overflow: hidden; }
+/* La liste groupée (v13, spec §3.5 et §2.1 g ; .carte-groupe jusqu'à la v12.1) : des rangées dans un groupe arrondi au rayon
+   des cartes (inchangé), sur --surface, sans ombre ; la rangée y fait toute la largeur, et ses filets sont plus bas. */
+.groupe { background: var(--surface); border-radius: var(--r-carte); box-shadow: none; overflow: hidden; padding: 0; }
 .carte-entete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-2); margin-bottom: 8px; }
 .ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); min-height: var(--cible); }
 .liste { list-style: none; margin: 0; padding: 0; }
 /* Les filets des listes : 1 px. Une bordure de 0,5 px (spec v12, §5.4) vaut 1/3 px dans WebKit à l'échelle 3, et disparaît
-   sur une rangée posée à un demi-pixel de l'écran (vu dans « Les plus fréquents », tâche 5) ; les filets en boîte (::before,
-   ecrans.css : les listes à icônes et les replis d'Aujourd'hui) ont leur 0,5 px, qui ne disparaît jamais. */
+   sur une rangée posée à un demi-pixel de l'écran (vu dans « Les plus fréquents », tâche 5) ; les filets en boîte (::before)
+   ont leur 0,5 px, qui ne disparaît jamais. */
 .liste > li + li { border-top: 1px solid var(--line); }
 .liste.carte { padding: 0 var(--esp-4); }
-.liste.carte-groupe { padding: 0; }
+.liste.groupe { padding: 0; }
+/* Dans une liste groupée (v13, spec §3.5) : des filets de 0,5 en boîte, posés sur le haut de la rangée, hors du flux (rien ne
+   glisse d'un demi-pixel sous eux), qui commencent au texte, comme dans les listes de l'iPhone : à 16 du bord, à 52 après une
+   icône (.avec-carres, --filet-retrait). Entre deux rangées, et au-dessus de la première quand un texte du groupe la précède
+   (la Sauvegarde, À propos, le titre d'une étape du Programme ou des Favoris). La première rangée du groupe n'en a pas.
+   La rangée, positionnée pour porter son filet, ne prend pas les touchers, seul son contenu : WebKit donne à un élément
+   positionné toute la ligne de pixels où il commence, et la rangée suivante volait ainsi le bas d'une cible de 44 posée à
+   une fraction de pixel (« Rechercher une mise à jour », À propos, à 23 px de texte). */
+:is(.groupe.liste, .groupe .liste) > li { position: relative; border-top: 0; pointer-events: none; }
+:is(.groupe.liste, .groupe .liste) > li > * { pointer-events: auto; }
+:is(.groupe.liste, .groupe .liste) > li + li::before, .groupe > * + .liste > li:first-child::before {
+  content: ""; position: absolute; top: 0; left: var(--filet-retrait, 16px); right: 0; height: .5px; background: var(--line); pointer-events: none;
+}
 .ligne-carte {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--cible-grille);
   padding: 0 10px 0 16px; border: 0; background: none; color: var(--text); text-decoration: none; text-align: left;
@@ -69,7 +147,7 @@
   display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;
 }
 .btn svg { width: 20px; height: 20px; }
-.btn-plein { background: var(--action); color: var(--action-on); border: 0; box-shadow: none; font-weight: 600; }
+.btn-plein { background: var(--action); color: var(--action-on); border: 0; box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); font-weight: 600; }
 .btn-effacer { background: var(--danger); color: var(--danger-texte); border: 0; box-shadow: none; font-weight: 600; width: 100%; }
 .btn-effacer[disabled] { background: var(--surface-2); color: var(--text-2); opacity: 1; }
 .btn[disabled] { opacity: 0.45; cursor: default; }
@@ -93,7 +171,9 @@
 .actions-col { display: grid; gap: var(--esp-2); margin-top: var(--esp-3); }
 
 /* Interrupteur (role=switch), comme sur iOS (v12) : éteint, un rail --surface-2 au contour (3:1) et un bouton --contour ;
-   allumé, un rail d'accent et un bouton blanc. La nuit (.ecran-noir), le bouton reste sombre : rien n'éclaire la chambre. */
+   allumé, un rail d'accent bordé de l'anneau et un bouton --action-on (v13, décision du 14/12 : le sapin, 9,76:1 sur le
+   citron ; le bouton blanc n'y avait que 1,28:1), au bord --anneau-choix. La nuit (.ecran-noir), --action-on est noir : le
+   bouton reste sombre, rien n'éclaire la chambre. */
 .interrupteur {
   position: relative; flex: none; width: 51px; height: 31px; padding: 0; border-radius: 16px;
   border: 1px solid var(--contour); background: var(--surface-2); transition: background var(--duree), border-color var(--duree);
@@ -102,26 +182,52 @@
   position: absolute; top: 2px; left: 2px; width: 25px; height: 25px; border-radius: 13px; background: var(--contour);
   transition: left var(--duree), background var(--duree);
 }
-.interrupteur[aria-checked="true"] { background: var(--action); border-color: var(--action); }
-.interrupteur[aria-checked="true"] .interrupteur-bouton { left: 22px; background: #ffffff; }
-.ecran-noir .interrupteur[aria-checked="true"] .interrupteur-bouton { background: var(--action-on); }
+.interrupteur[aria-checked="true"] { background: var(--action); border-color: var(--anneau-choix); }
+.interrupteur[aria-checked="true"] .interrupteur-bouton { left: 22px; background: var(--action-on); box-shadow: 0 0 0 1px var(--anneau-choix); }
 /* Il fait 31 de haut : sa zone de toucher est portée à 47 (cible de 44 pt), dans ses rangées de 52 (.ligne-interrupteur, .ligne-champ-reglage). */
 .interrupteur::after { content: ""; position: absolute; inset: -8px -4px; }
 
-/* ---------- Barre d'onglets (v12, spec §5.4) ---------- */
-/* Façon iOS : fond --barre et filet de 0,5 en haut (une ombre intérieure, sans hauteur) ; icônes de 25 au trait, libellés
-   de 10 en 500, en --text-2. L'onglet actif est en --accent-texte, avec son icône pleine (barre-onglets.js) et son libellé en
-   600, sans pilule. Hauteur : 5 + 45 = --hauteur-onglets. Sur Aujourd'hui, la bande du bas, de la même matière, porte le
-   filet au-dessus d'elle (ecrans.css). */
-.onglets {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
-  background: var(--barre); box-shadow: inset 0 .5px 0 var(--line);
-  padding: 5px calc(2px + var(--zone-droite)) var(--zone-bas) calc(2px + var(--zone-gauche));
+/* ---------- Bas d'écran flottant et capsule des onglets (v13, spec §3.4 ; v12, spec §5.4) ---------- */
+/* Tout flotte, le contenu passe dessous, sans filet. .bas-flottant (app.js) est fixé en bas, 12 du bord, --bas-capsules du
+   bas ; son ::before est un dégradé qui part du fond de la page (100 %, puis 88 % à mi-hauteur) et s'efface --fondu-bas
+   au-dessus de la capsule la plus haute : il tient le texte des capsules lisible (4,5:1 au moins) sur ce qui défile dessous.
+   Le dégradé et les trous entre capsules prennent les touchers (spec §2.1 f : un toucher enregistre, un geste perdu sous une
+   capsule est pire qu'un trou). Sur Aujourd'hui, la rangée d'actions (ecrans.css) se pose 10 au-dessus des onglets : le
+   bas flottant monte d'autant pour la couvrir. */
+.bas-flottant {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  padding: 0 calc(12px + var(--zone-droite)) var(--bas-capsules) calc(12px + var(--zone-gauche));
 }
-html:has(.actions-flottantes) .onglets { box-shadow: none; }
+html:has(.capsule-actions) .bas-flottant { padding-top: calc(var(--h-capsule-actions) + var(--ecart-capsules)); }
+.bas-flottant::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--fondu-bas)) 0 0; z-index: -1;
+  background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 55%, transparent 100%);
+}
+/* La capsule des onglets : 64 de haut, rayon 32, en verre (fin), un liseré et une ombre portée. Icônes de 25 au trait,
+   libellés de 10 en 500, en --text-2. L'onglet actif est en --accent-texte, avec son icône pleine (barre-onglets.js) et son
+   libellé en 600 ; dessous, le pouce neutre (plus bas), jamais l'accent. */
+.onglets {
+  position: relative; display: flex; height: var(--h-capsule-onglets); padding: 4px; border-radius: 32px;
+  background: var(--verre); -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px var(--verre-bord), inset 0 1px 0 var(--verre-bord), var(--ombre);
+}
 .onglet {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  min-height: 45px; color: var(--text-2); text-decoration: none;
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 28px; color: var(--text-2); text-decoration: none;
+}
+/* Le pouce des onglets (v13, spec §3.5 ; barre-onglets.js) : une pilule neutre (--surface-2, comme la maquette) sous l'onglet
+   actif, qui glisse au ressort ; les onglets passent dessus. Sa place et sa largeur sont posées par le code. */
+.pouce-onglet { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 28px; background: var(--surface-2); pointer-events: none; }
+/* « Réduire la transparence » : le verre devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » : le
+   verre presque plein (tokens.css), un contour net de 1,5 en --text-2 autour des capsules de verre (la maquette, §14 du skill
+   apple-design), un filet sous la barre du haut rangée. La rangée d'actions et la feuille ont les leurs dans ecrans.css, après
+   leurs règles (tâche 5 : ici, la rangée d'actions gardait son flou, sa règle d'ecrans.css venant après, de même poids). */
+@media (prefers-reduced-transparency: reduce) {
+  .barre-haut, .onglets { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .onglets { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
+  .app[data-titre-replie] .barre-haut { box-shadow: inset 0 -1.5px 0 var(--text-2); }
 }
 .onglet-icone { display: flex; align-items: center; justify-content: center; }
 .onglet svg { width: 25px; height: 25px; }
@@ -150,10 +256,12 @@ html:has(.actions-flottantes) .onglets { box-shadow: none; }
 
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: var(--marge); right: var(--marge); bottom: calc(122px + var(--zone-bas)); z-index: 45;
+  position: fixed; left: var(--marge); right: var(--marge); bottom: calc(var(--reserve-onglets) + 8px); z-index: 45;
   display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 4px 0 16px;
   background: var(--text); color: var(--bg); border-radius: var(--r-bouton); font-size: var(--t-sous);
 }
+/* v13 : 8 au-dessus de la réserve de la page, donc du dégradé du bas (sur Aujourd'hui, celle de la rangée d'actions). */
+html:has(.capsule-actions) .toast:not(.en-haut) { bottom: calc(var(--reserve-actions) + 8px); }
 /* Dans un parcours, en haut, juste sous l'en-tête : les réponses sont en bas, près du pouce (2b). En grand texte,
    l'en-tête grandit (le repère d'étape passe sous le nom) : le toast se cale sur son bas réel, par ancrage CSS (iOS 26),
    et à défaut sous ses 48 px. */
@@ -168,7 +276,8 @@ html:has(.actions-flottantes) .onglets { box-shadow: none; }
 .toast button { border: 0; background: none; color: var(--bg); font-weight: 600; font-size: inherit; min-height: var(--cible); padding: 0 12px; text-decoration: underline; }
 
 /* ---------- Boîte de confirmation ---------- */
-.voile { position: fixed; inset: 0; z-index: 50; background: rgba(10, 9, 8, .38); display: grid; place-items: center; padding: 24px; }
+/* Le voile : --scrim (v13, spec §3.1 ; sapin à 34 % en clair, noir à 55 % en sombre). */
+.voile { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; place-items: center; padding: 24px; }
 /* Le voile d'une confirmation défile quand la boîte n'y tient plus (relecture finale de la v11 : en très grand texte, le
    long texte de « Revenir à l'état d'avant l'import ? » la faisait sortir de l'écran, en haut et en bas, ses deux boutons
    hors d'atteinte du doigt). Ses marges automatiques la centrent quand elle tient ; sinon, elle part du haut, sous la barre
@@ -212,7 +321,7 @@ html:has(.actions-flottantes) .onglets { box-shadow: none; }
 .facultatif { color: var(--text-2); font-size: var(--t-note); font-weight: 400; }
 .deux-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--esp-3); }
 /* Champs (v12) : le fond d'un choix non fait (--fond-choix : --surface depuis la v12.1, transparent en v12), avec le contour
-   (--contour, sans bordure : box-shadow) ; au focus, un anneau d'accent. */
+   (--contour, sans bordure : box-shadow) ; au focus, un anneau --focus (vert sapin en clair, citron en sombre). */
 .champ-texte {
   width: 100%; min-height: 46px; padding: 9px 14px; border-radius: var(--r-moyen);
   border: 1px solid transparent; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour); resize: none; line-height: 1.35; display: block;
@@ -234,8 +343,8 @@ textarea.champ-texte[data-lignes="4"] { --lignes: 4; }
 textarea.champ-texte[data-lignes="1"] { --lignes: 1; min-height: max(var(--cible), calc(1lh + var(--cadre-texte))); }
 .champ-ligne { width: 100%; min-height: var(--cible); padding: 0 12px; border-radius: var(--r-petit); border: 1px solid transparent; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour); }
 .case { display: flex; align-items: center; gap: var(--esp-2); min-height: var(--cible); }
-.case input { width: 22px; height: 22px; accent-color: var(--action); }
-.champ-texte:focus, .champ-ligne:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.case input { width: 22px; height: 22px; accent-color: var(--accent-texte); }
+.champ-texte:focus, .champ-ligne:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 /* Le texte d'aide d'un champ vide, en texte secondaire : AA en clair et en sombre (le gris de WebKit, #a9a9a9, n'avait
    que 2:1 environ sur --surface-2). */
 input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
@@ -243,22 +352,16 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 /* Sélection commune à tous les choix : pastilles, grilles, choix multiples, segmentés, Oui / Non, période (v12, spec §5.4).
    Non choisi : le fond --fond-choix (--surface depuis la v12.1, transparent en v12), avec le contour (--contour, en
    box-shadow : sans bordure), en pilule (v12.1, 3a : rayon 999, pour les pastilles et les segmentés ; 12 en v12), en 400.
-   Choisi : un aplat d'accent, le texte en --sur-accent, graisse 600 (700 pour un chiffre) et une coche ✓ devant le libellé,
-   jamais la couleur seule. Dans une famille d'émotions ou une zone (.emo-*, .zone-*), l'aplat prend leur couleur (-fill,
-   -on). Rien ne change de taille au toucher. */
+   Choisi : un aplat d'accent, le texte en --sur-accent, graisse 600 (700 pour un chiffre) et l'anneau de 2 px
+   (--anneau-choix, v13), jamais la couleur seule. Dans une famille d'émotions ou une zone (.emo-*, .zone-*), l'aplat prend
+   leur couleur (-fill, -on) et garde l'anneau (décision du 14/12 : le jaune n'a que 1,32:1 sur --surface en clair). Rien ne
+   change de taille quand on choisit (sous le doigt, l'appui enfonce un instant, puis tout revient : plus bas). v13 (spec
+   §2.1 b) : plus de coche ✓ devant le libellé, sauf sur les écrans de l'émotion, gelés (.moment-plein, ecrans.css) ;
+   ailleurs, coche.js ne la pose plus. */
 .coche { display: none; flex: none; }
 .coche svg { width: 16px; height: 16px; }
-[aria-pressed="true"] > .coche { display: inline-flex; }
-/* La coche ne change pas la largeur d'un choix centré (pastilles souples, segmentés) : non choisi, son libellé
-   garde la place de la coche dans ses marges, moitié de chaque côté (--demi-coche = (coche + écart) / 2). Sinon le
-   choix fait s'élargit et pousse ses voisins (un second toucher là où était un voisin tomberait sur lui et
-   l'effacerait), ou déborde en grand texte. Des marges du libellé, et non du bouton : des segments en flex: 1
-   restent de même largeur. */
-.pastille, .segmente button { --demi-coche: 11px; }
-.pastilles.souples .pastille:not([aria-pressed="true"]) > .coche + *,
-.segmente button:not([aria-pressed="true"]) > .coche + * { margin-inline: var(--demi-coche); }
-/* La graisse non plus : le libellé (coche.js) garde la largeur de sa version en 600 (700 pour un chiffre), par une
-   copie sans hauteur, invisible et muette pour les lecteurs d'écran. */
+/* La graisse ne change pas la largeur : le libellé (coche.js) garde la largeur de sa version en 600 (700 pour un chiffre),
+   par une copie sans hauteur, invisible et muette pour les lecteurs d'écran. */
 .libelle-choix { display: inline-grid; }
 .libelle-choix::after {
   content: attr(data-libelle); content: attr(data-libelle) / "";
@@ -284,43 +387,59 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 }
 .texte-pastille { display: grid; gap: 1px; min-width: 0; }
 .pastille small { font-size: var(--t-legende); color: var(--text-2); }
-.pastille[aria-pressed="true"] { background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: none; font-weight: 600; }
+.pastille[aria-pressed="true"] { background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); font-weight: 600; }
 .pastille[aria-pressed="true"] small { color: inherit; }
 .pastilles.chiffres .pastille[aria-pressed="true"] { font-weight: 700; }
 /* Grilles des parcours (épisode, après coup, « Ce qui a pesé / rechargé ») : le libellé est centré dans la bulle
-   (v12.1.1, demande de l'utilisateur du 16/11 ; il était aligné à gauche). Non choisi, le libellé garde la place de la
-   coche dans ses marges, comme les pastilles souples : le choix fait ne le décale pas. La liste des morceaux Spotify
-   (Réglages › Mes refuges) reste alignée à gauche, c'est une liste et non des choix. */
+   (v12.1.1, demande de l'utilisateur du 16/11 ; il était aligné à gauche). La liste des morceaux Spotify (Réglages › Mes
+   refuges) reste alignée à gauche, c'est une liste et non des choix. */
 .pastilles.grille-choix .pastille { min-height: 52px; justify-content: center; text-align: center; gap: 8px; padding: 8px 12px; }
-.pastilles.grille-choix .pastille { --demi-coche: 12px; } /* (coche 16 + écart 8) / 2 */
-.pastilles.grille-choix:not(.chiffres) .pastille:not([aria-pressed="true"]) > .coche + * { margin-inline: var(--demi-coche); }
 .pastilles.grille-choix.liste-spotify .pastille { justify-content: flex-start; text-align: left; }
-.pastilles.grille-choix.liste-spotify .pastille:not([aria-pressed="true"]) > .coche + * { margin-inline: 0; }
 /* « + Ajouter » à la suite des choix : une action (couleur action, 600), sans fond ni tirets (2b). */
 .pastille-ajout { color: var(--accent-texte); background: none; border: 0; box-shadow: none; font-weight: 600; }
 .ajout-pastille { grid-column: 1 / -1; display: flex; gap: var(--esp-2); }
 .ajout-pastille input { flex: 1; }
 
 /* Segmentés et Oui / Non : boutons séparés sur une ligne, de 48 comme une grille ; « large » (choix de vue,
-   période) : 44. En pilule de rayon 999, comme une pastille (v12.1). */
+   période) : 44. En pilule de rayon 999, comme une pastille (v12.1). v13 : sans fondu du fond ni du texte, le pouce du rail
+   (plus bas) fait le mouvement ; seul l'appui (ui/appui.js) a sa transition. */
 .segmente { display: flex; gap: var(--ecart); }
 .segmente button {
   flex: 1; min-height: var(--cible-grille); min-width: 56px; padding: 0 var(--esp-3);
   display: flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: 999px; background: var(--fond-choix); color: var(--text); box-shadow: inset 0 0 0 1px var(--contour);
-  font-size: var(--t-corps); transition: background var(--duree), color var(--duree);
+  font-size: var(--t-corps);
 }
-.segmente button[aria-pressed="true"] { background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: none; font-weight: 600; }
-/* « large » : jamais plus étroit que son libellé et sa coche (min-content, et non 56 px, qui laissait le choix fait
-   déborder dès un cran de grand texte) ; en très grand texte, les boutons passent à la ligne. */
+.segmente button[aria-pressed="true"] { background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); font-weight: 600; }
+/* « large » : jamais plus étroit que son libellé (min-content, et non 56 px, qui laissait le choix fait déborder dès un
+   cran de grand texte) ; en très grand texte, les boutons passent à la ligne. */
 .segmente.large { width: 100%; flex-wrap: wrap; }
-.segmente.large button { --demi-coche: 9.5px; min-width: min-content; min-height: var(--cible); padding: 0 6px; gap: 4px; font-size: var(--t-sous); }
-.segmente.large .coche svg { width: 15px; height: 15px; }
+.segmente.large button { min-width: min-content; min-height: var(--cible); padding: 0 6px; gap: 4px; font-size: var(--t-sous); }
 /* « petit » (v7, Comprendre : période, mesure, avant ou après) : de petites pastilles à la largeur de leur libellé, qui
-   passent à la ligne, en accent une fois choisies ; cibles de 44. En pilule, comme les autres segments (v12.1). */
-.segmente.petit { flex-wrap: wrap; }
-.segmente.petit button { --demi-coche: 9.5px; flex: 0 0 auto; min-width: 0; min-height: var(--cible); padding: 0 12px; gap: 4px; font-size: var(--t-petit); }
-.segmente.petit .coche svg { width: 15px; height: 15px; }
+   passent à la ligne, en accent une fois choisies ; cibles de 44. En pilule, comme les autres segments (v12.1). Le groupe
+   colle à ses boutons (fit-content, jamais plus large que l'écran, pour garder le retour à la ligne) : en rail (v13, plus
+   bas), son fond et son contour s'arrêtent au dernier choix, sans longue pilule vide à droite (relecture de la tâche 3). */
+.segmente.petit { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+.segmente.petit button { flex: 0 0 auto; min-width: 0; min-height: var(--cible); padding: 0 12px; gap: 4px; font-size: var(--t-petit); }
+/* Le rail (v13, spec §3.5 et §2.1 c ; segmente.js) : sur une ligne, les segments forment une seule pilule, le rail, qui porte
+   le fond d'un choix non fait et son contour ; les segments non choisis ne peignent rien. Le choix fait se peint lui-même au
+   repos (aplat, anneau, 600). Le pouce (citron, son anneau) ne se montre que le temps de glisser d'un choix à l'autre, par-
+   dessus les segments, sans prendre les touchers ; il porte une copie des libellés (.pouce-copie, à --sur-accent), qui
+   glisse à rebours et reste en place : le libellé sous le pouce se lit toujours dans la couleur de l'aplat, celui hors du
+   pouce dans celle du texte. Sur plusieurs lignes (data-sans-pouce), des pilules séparées, comme avant. Les écarts ne
+   changent pas d'une forme à l'autre : la mise en page non plus. */
+.rail-segmente { position: relative; }
+.rail-segmente:not([data-sans-pouce]) { border-radius: 999px; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour); }
+.rail-segmente:not([data-sans-pouce]) > button:not([aria-pressed="true"]) { background: none; box-shadow: none; }
+.rail-segmente[data-glisse] > button[aria-pressed] { background: none; box-shadow: none; color: var(--text); }
+.rail-segmente > .pouce {
+  display: none; position: absolute; left: 0; top: 0; z-index: 1; overflow: hidden; pointer-events: none; border-radius: 999px;
+  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix);
+}
+.rail-segmente[data-glisse] > .pouce { display: block; }
+.pouce-copie { position: absolute; left: 0; top: 0; }
+.pouce-libelle { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 600; }
+.pouce-libelle::before { content: attr(data-libelle); content: attr(data-libelle) / ""; }
 
 /* Dicter */
 .champ-avec-dicter { position: relative; }
@@ -344,8 +463,10 @@ button.effacer svg { width: 18px; height: 18px; }
 
 /* La roue (v11, spec §5, composants/roue-choix.js ; maquette « règle » du 05/11) : une bande de 44, une piste (--piste) au
    contour (v12), qui défile de côté sans barre, ses bords en fondu. Au milieu, une fenêtre à la largeur d'une valeur, fixe
-   sous la bande (::before), à 3 px de ses bords : --fenetre, neutre, quand rien n'est noté ; un aplat d'accent quand une
-   valeur l'est, la valeur en --sur-accent et en 600 (v12, spec §5.4). Toutes les valeurs ont la largeur de la plus longue
+   sous la bande (::before), à 3 px de ses bords (--retrait-cote sur les côtés) : --fenetre, toujours neutre. La valeur notée
+   porte elle-même son aplat d'accent et son anneau (son ::before, au même retrait : au repos, il couvre la fenêtre), en
+   --sur-accent et en 600 (v12, spec §5.4). v13, relecture finale : l'aplat part avec elle quand la bande glisse ; il restait au
+   milieu, et la valeur qui y passait ne se lisait plus en sombre (1,16:1). Toutes les valeurs ont la largeur de la plus longue
    (--l-valeur, mesurée par le composant, qui la pose par CSSOM ; 4em avant la mesure), jamais plus que la bande, et 44 au
    moins : la plus longue passe alors à la ligne. Des espaceurs (flex), et non des marges intérieures, laissent centrer la
    première et la dernière : le padding de fin d'une zone qui défile n'est pas fiable. Le fondu (masque) ne touche ni la valeur du milieu ni ses deux voisines, cibles
@@ -354,15 +475,17 @@ button.effacer svg { width: 18px; height: 18px; }
    larges (119 px à 390 et à 375), il n'y en a pas ; en paysage, il n'efface que les valeurs lointaines. La bande garde
    son fond. v12.1 (3a) : la piste et sa fenêtre en pilule (rayon 999). */
 .roue-choix {
-  --l-valeur: 4em; --l-roue: min(var(--l-valeur), 100%);
+  --l-valeur: 4em; --l-roue: min(var(--l-valeur), 100%); --retrait-cote: 3px;
   position: relative; min-width: 0; border-radius: 999px; background: var(--piste); box-shadow: inset 0 0 0 1px var(--contour);
   font-size: var(--t-corps); line-height: 1.15;
 }
 .roue-choix::before {
-  content: ""; position: absolute; top: 3px; bottom: 3px; left: 50%; width: calc(var(--l-roue) - 6px); transform: translateX(-50%);
+  content: ""; position: absolute; top: 3px; bottom: 3px; left: 50%; width: calc(var(--l-roue) - 2 * var(--retrait-cote)); transform: translateX(-50%);
   border-radius: 999px; background: var(--fenetre); box-shadow: var(--fenetre-ombre);
 }
-.roue-choix.notee::before { background: var(--accent); box-shadow: none; }
+/* Une valeur notée : un filet dans la fenêtre au lieu de son ombre portée, que l'aplat laisserait dépasser au repos (un choix
+   fait est plat) ; il ne se voit que la bande décalée. */
+.roue-choix.notee::before { box-shadow: inset 0 0 0 .5px var(--contour); }
 .roue-defile {
   --plein: min(25%, max(0px, calc(50% - 1.5 * var(--l-roue))));
   position: relative; display: flex; overflow-x: auto; overflow-y: hidden; border-radius: inherit;
@@ -377,14 +500,18 @@ button.effacer svg { width: 18px; height: 18px; }
   display: flex; align-items: center; justify-content: center; text-align: center; scroll-snap-align: center;
   border: 0; border-radius: var(--r-petit); background: none; color: var(--text);
 }
-.roue-valeur[aria-pressed="true"] { font-weight: 600; color: var(--sur-accent); }
+.roue-valeur[aria-pressed="true"] { position: relative; isolation: isolate; font-weight: 600; color: var(--sur-accent); }
+.roue-valeur[aria-pressed="true"]::before {
+  content: ""; position: absolute; inset: 3px var(--retrait-cote); z-index: -1; border-radius: 999px;
+  background: var(--accent); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix);
+}
 .roue-valeur:focus-visible { outline-offset: -2px; }
 /* La mesure de la largeur commune (un instant, sans rendu) : chaque valeur à sa largeur naturelle, en 600. */
 .roue-mesure .roue-valeur { width: auto; min-width: 0; white-space: nowrap; font-weight: 600; }
 
 /* Replis */
 /* Un filet plein au-dessus (2b : pas de tirets). */
-.repli { border-top: 1px solid var(--line); scroll-margin-top: calc(8px + var(--zone-haut)); }
+.repli { border-top: 1px solid var(--line); scroll-margin-top: calc(8px + var(--h-barre-haut) + var(--zone-haut)); }
 .repli-tete { width: 100%; display: flex; align-items: center; gap: var(--esp-2); min-height: var(--cible-grille); border: 0; background: none; padding: 0; text-align: left; color: var(--text); }
 .repli-fleche { display: inline-flex; color: var(--text-2); transition: transform var(--duree); }
 .repli-fleche svg { width: 16px; height: 16px; stroke-width: 2; }
@@ -423,12 +550,12 @@ button.effacer svg { width: 18px; height: 18px; }
 .memo-en-cours { display: flex; align-items: center; gap: 14px; min-height: var(--cible); width: 100%; }
 .btn-arreter {
   display: inline-flex; align-items: center; gap: 8px; min-height: var(--cible); padding: 0 16px 0 14px; flex: none;
-  border: 0; border-radius: 8px; background: var(--action); color: var(--action-on); font-size: var(--t-corps); font-weight: 600;
+  border: 0; border-radius: 8px; background: var(--action); color: var(--action-on); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); font-size: var(--t-corps); font-weight: 600;
 }
 .btn-arreter svg { width: 16px; height: 16px; }
 .memo-en-cours .duree { font-variant-numeric: tabular-nums; min-width: 40px; font-size: var(--t-corps); }
 .onde-memo { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 3px; overflow: hidden; }
-.onde-memo i { flex: none; width: 3px; border-radius: 2px; background: var(--action); animation: onde 1.1s ease-in-out infinite alternate; transform-origin: center; }
+.onde-memo i { flex: none; width: 3px; border-radius: 2px; background: var(--accent-texte); animation: onde 1.1s ease-in-out infinite alternate; transform-origin: center; }
 .onde-memo i:nth-child(3n) { animation-duration: 0.9s; }
 .onde-memo i:nth-child(3n+1) { animation-duration: 1.3s; animation-delay: -0.4s; }
 .onde-memo i:nth-child(4n) { animation-delay: -0.7s; }
@@ -452,7 +579,7 @@ button.effacer svg { width: 18px; height: 18px; }
   position: fixed; right: calc(var(--marge) + var(--zone-droite)); bottom: calc(57px + var(--zone-bas)); z-index: 9;
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--cible); padding: 0 18px 0 14px; border-radius: 999px;
   background: var(--action); color: var(--action-on); font-weight: 600; font-size: var(--t-corps); text-decoration: none;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .16);
+  box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix), 0 2px 10px rgba(0, 0, 0, .16);
 }
 .fab svg { width: 20px; height: 20px; stroke-width: 2.2; }
 
@@ -571,3 +698,27 @@ button.effacer svg { width: 18px; height: 18px; }
 .etape-recap .memo-vocal { margin-top: 0; }
 .supprimer { align-self: flex-start; }
 .bandeau-message { flex-basis: 100%; text-align: center; font-size: var(--t-note); color: var(--text-2); padding-bottom: 4px; }
+
+/* ---------- Retour à l'appui (v13, spec §3.5 et §2.1 j ; ui/appui.js) ---------- */
+/* Sous le doigt, après un petit délai : l'élément s'enfonce à 0,955 en 90 ms (« presse »), puis revient en 450 ms sur la
+   courbe d'un ressort sans rebond (« relache »). La mise en page ne bouge pas (une transformation), et un choix fait n'y
+   gagne rien (aucune règle d'aria-pressed ne transforme). L'onglet : son icône seule, à 0,9. Jamais dans les écrans de
+   l'émotion (appui.js ne les touche pas). « Réduire les animations » : une opacité de 0,7, sans changer de taille ni de
+   transition (base.css). */
+html [data-appui="presse"] { transform: scale(var(--appui-echelle)); transition: transform var(--appui-entree); }
+html [data-appui="relache"] { transition: transform var(--appui-sortie); }
+/* La pastille garde son fondu du fond et du texte (plus haut), que la transition de l'appui remplacerait. */
+html .pastille[data-appui] { transition: transform var(--appui-entree), background var(--duree), color var(--duree); }
+html .pastille[data-appui="relache"] { transition: transform var(--appui-sortie), background var(--duree), color var(--duree); }
+html .onglet[data-appui] { transform: none; }
+/* La rangée d'une liste groupée (v13, tâche 4) : elle s'éclaire (--surface-2, comme une cellule de l'iPhone) au lieu de
+   rétrécir dans son groupe, puis s'éteint sur la même courbe ; en mouvement réduit aussi, sans l'opacité (une couleur ne
+   bouge pas). */
+html .groupe .ligne-carte[data-appui] { transform: none; opacity: 1; transition: background-color var(--appui-sortie); }
+html .groupe .ligne-carte[data-appui="presse"] { background: var(--surface-2); transition: background-color var(--appui-entree); }
+.onglet-icone { transition: transform var(--appui-sortie); }
+.onglet[data-appui="presse"] .onglet-icone { transform: scale(.9); transition: transform var(--appui-entree); }
+@media (prefers-reduced-motion: reduce) {
+  html [data-appui="presse"] { transform: none; opacity: .7; }
+  .onglet[data-appui="presse"] .onglet-icone { transform: none; }
+}

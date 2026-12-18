@@ -118,7 +118,9 @@ const verifierMorceaux = async (zone, nomListe, attendus) => {
   return liste;
 };
 // Les blocs de Mes refuges, de haut en bas.
-const ordreRefuges = (page) => ecran(page).evaluate((m) => [...m.children].map((e) => e.className || e.tagName.toLowerCase()));
+// v13 (spec §3.4, tâche 2) : la barre du haut (« ‹ Retour » et le titre compact) est le premier enfant de main ; elle n'est pas
+// du contenu de l'écran, l'ordre se lit sans elle.
+const ordreRefuges = (page) => ecran(page).evaluate((m) => [...m.children].filter((e) => !e.classList.contains('barre-haut')).map((e) => e.className || e.tagName.toLowerCase()));
 
 // ---------- Les réglages : la saisie de la v11 ----------
 
@@ -363,7 +365,7 @@ test('Mes refuges : la carte de la playlist suivie en tête, en lien direct ; «
   expect(ar.haut).toBeGreaterThan(t.haut);
   expect(ar.couleur).not.toBe(t.couleur);
   // L'ordre, sans « La suite est dans Spotify. » : la playlist tient sous le plafond.
-  expect(await ordreRefuges(page)).toEqual(['entete-pousse', 'lignes-playlists', 'discret note-refuges', 'liste carte carte-groupe liste-morceaux', 'titres-refuges']);
+  expect(await ordreRefuges(page)).toEqual(['entete-pousse', 'lignes-playlists', 'discret note-refuges', 'liste carte groupe liste-morceaux', 'titres-refuges']);
   await expect(ecran(page).locator('.note-refuges')).toHaveText(['Un toucher ouvre Spotify.']);
   await expect(ecran(page)).not.toContainText('La suite est dans Spotify.');
   // « Mes titres », en lecture seule : son titre, ses lignes, aucun champ ni bouton.
@@ -378,7 +380,7 @@ test('Mes refuges : la carte de la playlist suivie en tête, en lien direct ; «
   await ecrireMeta(page, 'refuges', { playlists: [{ nom: 'Détente', lien: LIEN_PL, source: null, morceaux: morceaux(3), suite: true }] });
   await ouvrirRefuges(page);
   await verifierMorceaux(ecran(page), 'Détente', morceaux(3));
-  expect(await ordreRefuges(page)).toEqual(['entete-pousse', 'lignes-playlists', 'discret note-refuges', 'liste carte carte-groupe liste-morceaux', 'discret note-refuges']);
+  expect(await ordreRefuges(page)).toEqual(['entete-pousse', 'lignes-playlists', 'discret note-refuges', 'liste carte groupe liste-morceaux', 'discret note-refuges']);
   await expect(ecran(page).locator('.note-refuges')).toHaveText(['Un toucher ouvre Spotify.', 'La suite est dans Spotify.']);
   await expect(ecran(page).locator('.note-refuges').last()).not.toHaveText(/\d/);
   // Sans morceaux (pas encore lus) : la carte et sa ligne, sans liste ; une playlist de Musique seule n'ouvre pas Spotify.
@@ -679,7 +681,7 @@ test('Mon plan, l\'éditeur : un « si » sans espace de 70 signes passe à la l
   expect(long).toHaveLength(70);
   await ecrireMeta(page, 'monPlan', { quandCaMonte: 'je sors marcher', siAlors: [{ si: long, alors: 'je sors' }] });
   await aller(page, '#/mon-plan');
-  const liste = page.locator('main.mon-plan ul.carte-groupe');
+  const liste = page.locator('main.mon-plan ul.groupe');
   await expect(liste).toContainText(`Si ${long}, alors je sors`);
   const mesure = await liste.evaluate((ul) => {
     const carte = ul.getBoundingClientRect();

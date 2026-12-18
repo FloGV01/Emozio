@@ -69,7 +69,7 @@ export function Reglages() {
   return html`<main class="ecran reglages">
     <${Entete} titre="Réglages" />
     <h2 class="libelle-section">Sauvegarde</h2>
-    <section class="carte carte-groupe" aria-label="Sauvegarde">
+    <section class="carte groupe" aria-label="Sauvegarde">
       <div class="texte-carte">
         <p>${s && s.derniere ? `Dernière sauvegarde : ${dateIso(s.derniere)}` : "Aucune sauvegarde pour l'instant. Tes données ne sont que sur cet iPhone."}</p>
         ${s && html`<p class="note-carte-interne">Taille : ${formaterOctets(s.taille)}${fichiers && fichiers.length > 1 ? ` · ${fichiers.length} fichiers` : ''}</p>`}
@@ -87,7 +87,7 @@ export function Reglages() {
     ${!estModeApp() && fichiers && html`<p class="aide-carte">${fichiers.map((f) => html`<a class="lien" href=${URL.createObjectURL(f.fichier)} download=${f.nom}>Télécharger ${f.nom}</a>`)}</p>`}
 
     <h2 id="titre-ma-saisie" class="libelle-section">Ma saisie</h2>
-    <ul class="liste carte carte-groupe avec-carres" aria-labelledby="titre-ma-saisie">
+    <ul class="liste carte groupe avec-carres" aria-labelledby="titre-ma-saisie">
       <${LigneLien} href="#/reglages/journee" icone="aujourdhui" titre="Le soir" />
       <${LigneLien} href="#/reglages/listes" icone="listes" titre="Listes" />
       <${LigneLien} href="#/reglages/emotions" icone="emotion" titre="Émotions" />
@@ -95,7 +95,7 @@ export function Reglages() {
     </ul>
 
     <h2 id="titre-moment-difficile" class="libelle-section">Moment difficile</h2>
-    <ul class="liste carte carte-groupe avec-carres" aria-labelledby="titre-moment-difficile">
+    <ul class="liste carte groupe avec-carres" aria-labelledby="titre-moment-difficile">
       <${LigneLien} href="#/mon-plan" icone="monPlan" titre="Mon plan" />
       <${LigneLien} href="#/reglages/moment-difficile" icone="respiration" titre="Moment difficile" />
       <${LigneLien} href="#/reglages/ressourcer" icone="energie" titre="Me ressourcer" />
@@ -103,7 +103,7 @@ export function Reglages() {
     </ul>
 
     <h2 class="libelle-section">À propos</h2>
-    <section class="carte carte-groupe a-propos" aria-label="À propos">
+    <section class="carte groupe a-propos" aria-label="À propos">
       <p class="texte-carte">Tes données restent sur cet iPhone.</p>
       <ul class="liste">
         <li class="ligne-info"><span>Version</span><span class="version-app" ...${appui}>${VERSION_APP} · ${VERSION}</span></li>
@@ -116,7 +116,7 @@ export function Reglages() {
     </section>
 
     <h2 class="libelle-section">Zone sensible</h2>
-    <ul class="liste carte carte-groupe"><${LigneLien} href="#/reglages/effacer" titre="Tout effacer" /></ul>
+    <ul class="liste carte groupe"><${LigneLien} href="#/reglages/effacer" titre="Tout effacer" /></ul>
     ${confirmerRetour && s && s.copie && html`<${Confirmation} titre="Revenir à l'état d'avant l'import ?"
       texte=${`Ce qui est noté ici sera remplacé par ce qu'il y avait avant l'import du ${dateIso(s.copie.date)}. Les mémos vocaux d'avant l'import ne reviennent pas.`}
       action="Revenir" surAnnuler=${() => setConfirmerRetour(false)} surConfirmer=${() => { setConfirmerRetour(false); revenir(); }} />`}

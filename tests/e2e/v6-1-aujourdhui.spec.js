@@ -201,6 +201,9 @@ const espionnerCalage = (page) => page.addInitScript(() => {
 const calages = (page) => page.evaluate(() => window.__calages);
 const hautDuRepli = (page) => page.locator('.repli', { has: page.getByRole('button', { name: TITRE_PESE }) })
   .evaluate((e) => Math.round(e.getBoundingClientRect().top));
+// v13 (spec §3.4, tâche 2) : la page défilée, la barre du haut (44 sous la zone sûre, nulle ici) se montre en verre sur le haut
+// de l'écran ; le repli se cale 8 sous elle (8 sous le haut de l'écran jusqu'à la v12.1).
+const SOUS_LA_BARRE = 44 + 8;
 
 test('« Ce qui a pesé · ce qui a rechargé » : à l\'ouverture, la page se cale pour le montrer en entier en haut de l\'écran ; deux colonnes régulières', async ({ page }) => {
   await espionnerCalage(page);
@@ -210,8 +213,8 @@ test('« Ce qui a pesé · ce qui a rechargé » : à l\'ouverture, la page se c
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await titre.click();
   await expect.poll(() => calages(page)).toEqual([{ behavior: 'smooth' }]);
-  // En haut de l'écran (à sa marge près), et entier au-dessus de la bande du bas.
-  await expect.poll(() => hautDuRepli(page)).toBe(8);
+  // En haut de l'écran, sous la barre du haut (à sa marge près), et entier au-dessus de la bande du bas.
+  await expect.poll(() => hautDuRepli(page)).toBe(SOUS_LA_BARRE);
   const bas = await repli.evaluate((e) => e.getBoundingClientRect().bottom);
   expect(bas).toBeLessThanOrEqual((await boite(page, '.actions-flottantes')).y);
   await expect(page.getByRole('group', { name: 'Ce qui a rechargé', exact: true }).getByRole('button', { name: 'Sieste / repos' })).toBeInViewport({ ratio: 1 });
@@ -252,7 +255,7 @@ test('« Réduire les animations » : le calage est un saut', async ({ page }) =
   await page.reload();
   await page.getByRole('button', { name: TITRE_PESE }).click();
   await expect.poll(() => calages(page)).toEqual([{ behavior: 'auto' }]);
-  expect(await hautDuRepli(page)).toBe(8);
+  expect(await hautDuRepli(page)).toBe(SOUS_LA_BARRE);
 });
 
 test('avec le bandeau « Nouvelle version prête » collé en haut, le repli se cale dessous, son titre et « Ce qui a pesé » visibles', async ({ page }) => {
@@ -266,8 +269,9 @@ test('avec le bandeau « Nouvelle version prête » collé en haut, le repli se 
   const titre = page.getByRole('button', { name: TITRE_PESE });
   await titre.click();
   await expect.poll(() => calages(page)).toEqual([{ behavior: 'smooth' }]);
-  // Le bandeau reste en haut ; le repli vient 8 px sous son bord (au pixel près), et rien de lui n'est caché dessous.
-  await expect.poll(async () => Math.abs((await hautDuRepli(page)) - (hauteur + 8))).toBeLessThanOrEqual(1);
+  // Le bandeau reste en haut ; le repli vient 8 px sous la barre du haut, collée sous son bord (au pixel près), et rien de lui
+  // n'est caché dessous.
+  await expect.poll(async () => Math.abs((await hautDuRepli(page)) - (hauteur + SOUS_LA_BARRE))).toBeLessThanOrEqual(1);
   const mesure = await page.evaluate(() => {
     const bas = document.querySelector('.bandeau').getBoundingClientRect();
     const etiquette = [...document.querySelectorAll('.repli .etiquette')].find((e) => e.textContent === 'Ce qui a pesé').getBoundingClientRect();

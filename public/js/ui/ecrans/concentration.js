@@ -155,7 +155,7 @@ export function Concentration() {
       <div class="lecteur-centre">
         <button type="button" class="bouton-lecture grand" aria-label="Commencer" onClick=${commencer}>${Icones.lecture()}</button>
       </div>
-      <ul class="liste carte carte-groupe reglages-lecteur" aria-label="Réglages du minuteur">
+      <ul class="liste carte groupe reglages-lecteur" aria-label="Réglages du minuteur">
         <li class="ligne-interrupteur reglage-son">
           <span class="ligne-libelle" aria-hidden="true">Son de fond</span>
           <${PuceReglage} etiquette="Son de fond" valeur=${reglages.son} options=${OPTIONS_SON} surChoix=${(v) => changer('son', v)} />

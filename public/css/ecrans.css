@@ -28,13 +28,13 @@
   flex: none; width: var(--cible); height: var(--cible); display: grid; place-items: center;
   border: 1px solid var(--contour); border-radius: 999px; background: var(--surface); color: var(--text);
 }
-.bouton-loupe[aria-expanded="true"] { border-color: var(--action); color: var(--accent-texte); }
+.bouton-loupe[aria-expanded="true"] { border-color: var(--accent-texte); color: var(--accent-texte); }
 .bouton-loupe svg { width: 20px; height: 20px; }
 .champ-recherche {
   flex: 1; min-width: 0; min-height: var(--cible); padding: 0 12px; border-radius: var(--r-moyen);
   border: 1px solid transparent; background: var(--fond-choix); box-shadow: inset 0 0 0 1px var(--contour);
 }
-.champ-recherche:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.champ-recherche:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .bouton-filtrer { margin-left: auto; padding: 0 4px 0 8px; gap: 2px; }
 .bouton-filtrer svg { width: 16px; height: 16px; stroke-width: 2; transition: transform var(--duree); }
 .bouton-filtrer[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -93,11 +93,16 @@
 .ligne-rdv-liste .ligne-valeur { font-variant-numeric: tabular-nums; }
 .soins .vide { margin: var(--esp-4) 0; }
 .entretoise { flex: 1; }
+/* Le pied de Soins › Traitement, collé au-dessus de la réserve du bas (16 au-dessus de la capsule des onglets, v13). Son fond se
+   prolonge jusqu'au bas de l'écran (::after), sous la capsule : sans lui, ce qui défile réapparaissait, coupé, entre le pied et
+   la capsule, puis sous elle (relecture finale de la v13 ; avant, le pied touchait la barre d'onglets, opaque). Il remplit la
+   réserve de la page (.soins, ci-dessous), sans l'allonger. */
 .pied-collant {
-  position: sticky; bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); margin: 0 calc(-1 * var(--marge)); padding: 12px var(--marge);
+  position: sticky; bottom: var(--reserve-onglets); margin: 0 calc(-1 * var(--marge)); padding: 12px var(--marge);
   background: var(--bg); border-top: 1px solid var(--line); font-size: var(--t-note); line-height: 1.4; color: var(--text-2); text-align: center;
 }
-.soins { padding-bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); min-height: 100dvh; }
+.pied-collant::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--reserve-onglets); background: var(--bg); }
+.soins { padding-bottom: var(--reserve-onglets); min-height: 100dvh; }
 
 /* Trois onglets sur 390 px : « Rendez-vous » reste sur une ligne. */
 .soins .segmente.large button { padding: 0 var(--esp-1); white-space: nowrap; }
@@ -175,7 +180,7 @@
 .ajout-question .champ-une-ligne { padding-right: 46px; }
 
 /* Fiches RDV et Traitement */
-.fiche { gap: 16px; padding-bottom: calc(100px + var(--zone-bas)); }
+.fiche { gap: 16px; padding-bottom: var(--reserve-onglets); }
 .fiche > .entete-pousse { margin-bottom: 0; }
 .indicateur-fiche { font-size: var(--t-note); font-weight: 600; color: var(--text); min-width: 5em; text-align: right; }
 .libelle-champ { display: flex; align-items: center; gap: 6px; font-size: var(--t-sous); font-weight: 700; color: var(--text); }
@@ -212,7 +217,7 @@
 
 /* Analyse (v7 en 2b) : les portes en haut (Historique et Épisodes, puis les trois de Comprendre), Ma semaine en tuiles, le
    sélecteur de période qui ne colle que sur les sections qu'il règle (son bloc, .selon-periode). */
-.analyse { gap: 12px; padding-bottom: calc(100px + var(--zone-bas)); }
+.analyse { gap: 12px; padding-bottom: var(--reserve-onglets); }
 .analyse > .entete-onglet { margin-bottom: 2px; }
 .portes-analyse { display: flex; flex-direction: column; gap: 8px; }
 /* L'icône d'une porte (v12, spec §5.4) : à l'accent, sans carré ni couleur de rubrique ; une porte ouvre quelque chose. */
@@ -349,7 +354,7 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
 .element-liste { display: flex; align-items: center; gap: 2px; min-height: var(--cible-grille); padding: 0 4px 0 16px; }
 .libelle-element { flex: 1; min-width: 0; text-align: left; border: 0; background: none; min-height: var(--cible); padding: 0; font-size: var(--t-corps); line-height: 1.3; color: var(--text); display: flex; align-items: center; }
 .element-liste.archive .libelle-element { color: var(--text-2); }
-.element-liste input { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 8px; border-color: var(--action); }
+.element-liste input { flex: 1; min-height: 40px; padding: 0 10px; border-radius: 8px; border-color: var(--accent-texte); }
 .ordre { display: flex; }
 .fleche { width: var(--cible); height: var(--cible); border: 0; background: none; color: var(--text); display: grid; place-items: center; padding: 0; }
 .fleche svg { width: 18px; height: 18px; }
@@ -391,7 +396,7 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
 
 .apercu-page { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: var(--r-petit); background: #FFFFFF; }
 @media print {
-  .onglets, .entete-pousse, .entete-onglet, .actions-col, .soignants .champ-fiche, .bandeau, .toast { display: none !important; }
+  .bas-flottant, .barre-haut, .entete-pousse, .entete-onglet, .actions-col, .soignants .champ-fiche, .bandeau, .toast { display: none !important; }
   .apercu-page { border: 0; width: 100%; }
   body, html { background: #FFFFFF; }
 }
@@ -419,18 +424,21 @@ rect:is(.g-sommeil-1, .g-energie-1) { stroke: var(--donnee-2); stroke-width: 1; 
    d'une rubrique et ses choix, choix de 44 (la cible minimale, au lieu des 48 du lot), 10 entre deux rubriques et 6 entre
    les autres blocs. Avant 4 h, « Encore jeudi jusqu'à 4 h. » a sa ligne sous le titre (v12.1 : la ligne du résumé, qui
    l'accueillait sans hauteur de plus, a disparu) : la page grandit alors de 22 px, au-delà des 120 (réserve de la v12.1,
-   docs/decisions.md). Le geste horizontal reste à la page (changer de jour en glissant), le défilement vertical à iOS. */
-/* Un champ qui reçoit le focus (clavier, VoiceOver) défile au-dessus de la bande et des onglets, jamais dessous. */
-html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) + var(--h-bande) + var(--zone-bas)); }
+   docs/decisions.md). Le geste horizontal reste à la page (changer de jour en glissant), le défilement vertical à iOS.
+   v13 (spec §3.4) : plus de bandeau teinté ; le bas d'écran flotte (la rangée d'actions au-dessus de la capsule des
+   onglets) : la page garde en bas --reserve-actions (tokens.css). Mesuré le 14/12/2026 (tâche 2), la page du soir fait
+   1731 px (+120 sur la v11, la limite tout juste), 1985 avec « Sport en détail » ouvert ; avant 4 h, 1753 et 2007. */
+/* Un champ qui reçoit le focus (clavier, VoiceOver) défile au-dessus des capsules du bas, jamais dessous. */
+html:has(main.aujourdhui) { scroll-padding-bottom: var(--reserve-actions); }
 .aujourdhui {
   gap: 6px; padding-top: var(--zone-haut);
-  padding-bottom: calc(var(--hauteur-onglets) + var(--h-bande) + 24px + var(--zone-bas));
+  padding-bottom: var(--reserve-actions);
   touch-action: pan-y pinch-zoom;
 }
 /* Un jour atteint en glissant entre de son côté : un petit déplacement de 200 ms au plus (rien avec « Réduire les
-   animations », base.css). La bande du bas, fixe, ne bouge pas. */
-.entree-veille > :not(.actions-flottantes) { animation: entree-veille var(--duree-anim) ease-out; }
-.entree-lendemain > :not(.actions-flottantes) { animation: entree-lendemain var(--duree-anim) ease-out; }
+   animations », base.css). La rangée d'actions, fixe, et la barre du haut, collée, ne bougent pas. */
+.entree-veille > :not(.actions-flottantes, .barre-haut) { animation: entree-veille var(--duree-anim) ease-out; }
+.entree-lendemain > :not(.actions-flottantes, .barre-haut) { animation: entree-lendemain var(--duree-anim) ease-out; }
 @keyframes entree-veille { from { transform: translateX(-24px); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes entree-lendemain { from { transform: translateX(24px); opacity: .4; } to { transform: none; opacity: 1; } }
 
@@ -438,37 +446,33 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .bandeau + .aujourdhui { gap: 4px; }
 
 /* En-tête façon App Store (v12, spec §5.4) : le sur-titre en capitales, 13/600 en --text-2 (« JEUDI 15 OCTOBRE ⌄ »), au-dessus
-   du grand titre, 40/47 en 700 (« Aujourd'hui » ; v12.1, 3a : 34/41 en v12), plafonné à 48 px en très grand texte
+   du grand titre, 40 en 700 (« Aujourd'hui » ; v12.1, 3a : 34 en v12 ; 42 d'interligne en −0,022 em depuis la v13, 47
+   avant, tokens.css), plafonné à 48 px en très grand texte
    (--t-grand-titre). Dans le h1, le grand titre vient d'abord (le nom accessible ne change pas, entete-jour.js) :
    column-reverse le met dessous. Le sélecteur de date couvre le titre entier, sur-titre et grand titre (une cible de 44 au
    moins) : le sur-titre seul aurait demandé une rangée de 44, et la page du soir ne doit pas grandir de plus de 120 px (spec
    v12 §5.4). ‹ › sont des ronds neutres de 36 (--rond, une ombre légère en clair, un filet en sombre) dans des cibles de 44,
    à droite du grand titre, centrées sur sa dernière ligne ; › prend --desactive sur aujourd'hui. Dessous, en 15, seulement
    avant 4 h : « Encore jeudi jusqu'à 4 h. » (v12.1 : plus de points des zones ni de résumé sous le titre).
-   v12.1 (spec §3.1, formes 3a) : l'en-tête est un bandeau teinté (--surface), bord à bord et jusqu'en haut de l'écran, barre
-   d'état comprise (marges négatives : la zone sûre du haut, et --marge sur les côtés), coins du bas à 30, 8 sous lui ; ses
-   marges intérieures, zone sûre + 10 en haut, --marge sur les côtés et 18 en bas. Avec « ‹ Retour », la barre de retour est
-   dans le bandeau ; sous le bandeau « Nouvelle version prête », qui prend la zone sûre (--zone-haut à 0 dans main), il part
-   juste sous lui. */
-.entete-jour {
-  display: flex; flex-direction: column;
-  margin: calc(-1 * var(--zone-haut)) calc(-1 * var(--marge)) 8px; padding: calc(var(--zone-haut) + 10px) var(--marge) 18px;
-  background: var(--surface); border-radius: 0 0 30px 30px;
-}
+   v13 (spec §3.4) : le bandeau teinté de la v12.1 (3a) disparaît. L'en-tête est posé sur le fond de la page, 12 sous la zone
+   sûre (la maquette), 8 au-dessus de la première rubrique ; le grand titre se range dans la barre du haut (composants.css),
+   qui porte « ‹ Retour » d'un jour ouvert depuis l'Historique. */
+.entete-jour { display: flex; flex-direction: column; padding: 12px 0 8px; }
 /* En très grand texte, quand le grand titre et ‹ › ne tiennent plus sur une ligne (« Aujourd'hui » à 48 px sur 375), ‹ ›
    passent dessous, à droite, plutôt que de couper le mot : ensemble, dans un même bloc (.navs-jour). */
 .ligne-jour { display: flex; flex-wrap: wrap; align-items: flex-end; margin-right: -4px; }
 .titre-jour { position: relative; flex: 0 1 auto; max-width: 100%; padding-top: 6px; }
 .titre-jour h1 { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; min-width: 0; color: var(--text); }
-.grand-titre { max-width: 100%; font: 700 var(--t-grand-titre)/var(--l-grand-titre) var(--police); letter-spacing: .01em; overflow-wrap: break-word; }
+.grand-titre { max-width: 100%; font: 700 var(--t-grand-titre)/var(--l-grand-titre) var(--police); letter-spacing: var(--ls-grand-titre); overflow-wrap: break-word; }
 /* La virgule d'« Aujourd'hui, Jeudi 15 octobre » : lue par VoiceOver, sans taille à l'écran. Elle reste en ligne : un
    élément caché par position: absolute serait un bloc, et le nom accessible lirait « Aujourd'hui , Jeudi ». */
 .virgule-lue { font-size: 0; line-height: 0; }
-/* La date, en capsule --bg sur le bandeau (v12.1, 3a) : marges 5 × 12, rayon 999, interlettrage .03em. En très grand texte,
-   elle passe sur deux lignes, sans sortir du bandeau : un ovale, dont le bord arrondi touche les lettres qui ouvrent et
-   ferment ses lignes, un défaut accepté de la planche (décision de l'utilisateur du 16/11 ; docs/decisions.md, v12.1.0). */
+/* La date, en capsule (v12.1, 3a) : marges 5 × 12, rayon 999, interlettrage .03em ; v13 : en --surface, sur le fond de la
+   page (en --bg sur le bandeau de la v12.1). En très grand texte, elle passe sur deux lignes, sans sortir de l'écran : un
+   ovale, dont le bord arrondi touche les lettres qui ouvrent et ferment ses lignes, un défaut accepté de la planche (décision
+   de l'utilisateur du 16/11 ; docs/decisions.md, v12.1.0). */
 .sur-titre {
-  max-width: 100%; padding: 5px 12px; border-radius: 999px; background: var(--bg);
+  max-width: 100%; padding: 5px 12px; border-radius: 999px; background: var(--surface);
   font: 600 var(--t-note)/1.25 var(--police); letter-spacing: .03em; text-transform: uppercase; color: var(--text-2); overflow-wrap: break-word;
 }
 .fin-titre { white-space: nowrap; }
@@ -484,7 +488,6 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .nav-jour::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--rond); box-shadow: var(--rond-ombre); }
 .nav-jour svg { position: relative; width: 18px; height: 18px; }
 .nav-jour[disabled] { color: var(--desactive); cursor: default; }
-.entete-jour > .barre-retour { margin: 0 -8px; }
 /* La ligne sous le titre (v12.1, spec §2 point 2) : elle n'existe que pour « Encore jeudi jusqu'à 4 h. » avant 4 h, ou
    pour le message d'échec d'écriture, qui prend sa place, en --text ; sur deux lignes et plus au besoin (grand texte).
    Elle n'a que du texte : elle laisse passer les touchers (v11, contrôle des 44 pt). « Enregistré » n'est plus qu'annoncé
@@ -557,7 +560,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .deux-colonnes .tete-textes { font-size: var(--t-sous); }
 /* Très grand texte (mesuré dans WebKit, à 390 et 375 de large) : quand une carte n'a plus 13,5 em, Lieu passe sur deux
    colonnes, et les segments (Mal · Moyen · Bien, Oui · Partiel · Non) resserrent leurs marges et passent à la ligne
-   plutôt que de déborder : rien ne sort de sa carte, le choix fait et sa coche compris. */
+   plutôt que de déborder : rien ne sort de sa carte, le choix fait compris. */
 @container carte (max-width: 13.5em) {
   .carte-champ .pastilles:not(.chiffres) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .carte-champ .segmente { flex-wrap: wrap; }
@@ -585,8 +588,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    haute que sa voisine décalerait les Oui / Non, alignés depuis la v7. Au texte par défaut, cela fait 44,8 px au lieu de
    44. L'une sous l'autre, chacune garde sa hauteur. */
 .aujourdhui .deux-colonnes { container: paire / inline-size; }
-.deux-colonnes .roue-choix { --l-roue: 100%; }
-.deux-colonnes .roue-choix::before { width: calc(100% - 16px); }
+.deux-colonnes .roue-choix { --l-roue: 100%; --retrait-cote: 8px; }
 .deux-colonnes .roue-valeur { padding-inline: 14px; text-wrap: balance; }
 @container paire (min-width: calc(16.6em + 8px)) {
   .deux-colonnes .roue-valeur { min-height: max(var(--cible), calc(2 * 1.15em + 8px)); }
@@ -663,16 +665,17 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 /* « Soirée terminée » : une seule couleur, plus d'arc-en-ciel (brief §6). */
 .fini-soir .phrase-recap .valeur { color: var(--text); }
 
-/* Bande du bas (P5 ; v12, spec §5.4) : 64 de haut, au-dessus des onglets, de la même matière qu'eux (--barre), un filet de
-   0,5 en haut ; trois boutons de 48, chacun avec son icône, le même corps de texte (15/600). « Émotion », le plus large
-   (flex 1,2), est le seul aplat d'accent ; « Moment difficile » (sur deux lignes, 113 de large) et « + Épisode » (flex 1)
-   sont neutres : la carte et le contour. Un jour passé n'a pas d'Émotion, donc pas d'aplat. Rien de touchable ne passe
-   dessous. v12.1 (3a) : les trois boutons en pilule (plus bas, .action-bande et .fab de la bande). */
+/* Rangée d'actions d'Aujourd'hui (P5 ; v12, spec §5.4 ; v13, spec §3.4 et §2.1 d) : trois boutons, chacun avec son icône,
+   le même corps de texte (15/600). « Émotion », le plus large (flex 1,2), est le seul aplat d'accent ; « Moment difficile »
+   (sur deux lignes, 113 de large) et « + Épisode » (flex 1) sont neutres. Un jour passé n'a pas d'Émotion, donc pas d'aplat.
+   v12.1 (3a) : les trois boutons en pilule. v13 : la rangée flotte, sans fond, 10 au-dessus de la capsule des onglets, 12
+   du bord, 8 entre les boutons ; ses boutons de 52 sont en verre épais (« Émotion » reste un aplat d'accent, son anneau en
+   plus), avec une ombre portée. Elle reste rendue par l'écran (« Émotion » dépend du jour affiché), au-dessus du bas
+   flottant (app.js), qui monte d'autant pour prendre les touchers entre ses boutons et autour : rien ne se touche dessous. */
 .actions-flottantes {
-  position: fixed; left: 0; right: 0; bottom: calc(var(--hauteur-onglets) + var(--zone-bas)); z-index: 9;
-  height: var(--h-bande); display: flex; align-items: center; gap: var(--ecart);
-  padding: 0 calc(var(--marge) + var(--zone-droite)) 0 calc(var(--marge) + var(--zone-gauche));
-  background: var(--barre); box-shadow: inset 0 .5px 0 var(--line);
+  position: fixed; left: 0; right: 0; bottom: calc(var(--haut-onglets) + var(--ecart-capsules)); z-index: 11;
+  height: var(--h-capsule-actions); display: flex; align-items: center; gap: 8px;
+  padding: 0 calc(12px + var(--zone-droite)) 0 calc(12px + var(--zone-gauche));
 }
 .ligne-date-fixe { color: var(--text-2); font-size: var(--t-sous); min-height: var(--cible); display: flex; align-items: center; }
 
@@ -684,7 +687,6 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .a-propos .texte-carte { font-size: var(--t-corps); }
 .note-carte-interne { font-size: var(--t-note); color: var(--text-2); margin-top: 2px; }
 .marge-interne { padding: 0 16px 10px; margin: 0; }
-.carte-groupe .liste > li { border-top: 1px solid var(--line); }
 .ligne-carte.action { gap: 10px; font-size: var(--t-corps); }
 .ligne-carte.action.petite { font-size: var(--t-sous); min-height: var(--cible); }
 .ligne-carte.action svg { width: 20px; height: 20px; }
@@ -696,8 +698,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .icone-ligne { flex: none; width: 28px; height: 28px; color: var(--text-2); display: grid; place-items: center; }
 :is(a, button).ligne-carte:not([disabled]) > .icone-ligne { color: var(--accent-texte); }
 .ligne-carte .icone-ligne svg, .icone-ligne svg { width: 22px; height: 22px; color: inherit; }
-.liste.avec-carres > li + li { border-top: 0; position: relative; }
-.liste.avec-carres > li + li::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: .5px; background: var(--line); }
+.avec-carres { --filet-retrait: 52px; }
 .avec-carres .ligne-carte { min-height: 52px; padding-left: 12px; gap: 12px; }
 .avec-carres .ligne-champ-reglage { padding-left: 12px; gap: 12px; }
 /* Un libellé coupé sur plusieurs lignes (grand texte) garde 8 px jusqu'aux filets ; sur une ligne, la rangée garde 52. */
@@ -733,7 +734,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .import .actions-col, .effacer .actions-col { margin-top: 0; }
 
 /* Export PSY et Vue soignants */
-.export-psy, .soignants { gap: 14px; padding-bottom: calc(100px + var(--zone-bas)); }
+.export-psy, .soignants { gap: 14px; padding-bottom: var(--reserve-onglets); }
 .export-psy > .entete-pousse, .soignants > .entete-pousse { margin-bottom: 0; }
 .statut-centre { font-size: var(--t-sous); text-align: center; margin-top: -4px; }
 .lien-centre { align-self: center; font-size: var(--t-sous); }
@@ -750,7 +751,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .tableau-traitement tbody th { text-align: left; font-weight: 600; padding-left: 0; }
 .nom-medicament { border: 0; background: none; padding: 0; min-height: var(--cible); font: inherit; font-weight: 600; color: var(--accent-texte); text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 /* Le panneau d'édition, posé dans la carte : sur le fond de l'écran (v12), et non sur --surface-2, où son lien (l'accent)
-   « Fermer » passait sous 4,5:1 en clair en v12 (spec §5.3 ; 4,73:1 depuis la v12.1, la règle est gardée). */
+   « Fermer » passait sous 4,5:1 en clair en v12 (spec §5.3 ; 4,73:1 en v12.1, 4,79:1 en v13, la règle est gardée). */
 .edition-traitement { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-moyen); background: var(--bg); }
 .doses-moments { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
 .doses-moments { align-items: end; }
@@ -770,26 +771,40 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .activite-tete { display: flex; align-items: center; justify-content: space-between; min-height: var(--cible); }
 .activite-tete .etiquette { margin: 0; }
 .repli-corps .etiquette { font-size: var(--t-sous); margin-bottom: 0; }
-/* Bande du bas : ses mesures sont en em de la bande (1rem, la base de 17 px), pour que sa largeur suive la taille du
+/* La rangée d'actions (la « bande du bas » jusqu'à la v12.1 ; v13 : trois capsules flottantes, sans fond à elle) : ses
+   mesures sont en em de la rangée (1rem, la base de 17 px), pour que sa largeur suive la taille du
    texte d'iOS. Quand les trois ne tiennent plus sur une ligne (grand texte, écran étroit), « Moment difficile » perd
    son libellé (reste son icône, avec son nom accessible) ; plus grand encore, « + Épisode » ne garde que son « + »
    (son nom reste « Épisode ») : « Émotion » garde son nom en toutes lettres et reste le plus large (P5). */
 .actions-flottantes { flex-wrap: nowrap; container: bande / inline-size; font-size: 1rem; }
 .actions-flottantes .action-bande, .actions-flottantes .fab {
-  position: static; min-width: 0; height: var(--cible-grille); border-radius: 999px;
+  position: static; min-width: 0; height: var(--h-capsule-actions); border-radius: 999px;
   display: flex; align-items: center; text-decoration: none; white-space: nowrap;
-  background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--contour);
+  background: var(--verre-epais); -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  color: var(--text); box-shadow: inset 0 0 0 .5px var(--verre-bord), var(--ombre);
   font-size: var(--t-sous); line-height: 1.2; font-weight: 600;
 }
 .actions-flottantes .action-bande svg { width: 20px; height: 20px; flex: none; }
 .actions-flottantes .action-bande { gap: 7px; padding: 0 .6em 0 10px; }
 .actions-flottantes .action-bande.moment-difficile { flex: none; width: 6.65rem; padding: 0 8px; line-height: 1.15; white-space: normal; }
-.actions-flottantes .action-bande.moment { flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent); box-shadow: none; }
+.actions-flottantes .action-bande.moment {
+  flex: 1.2 1 0; justify-content: center; background: var(--accent); color: var(--sur-accent);
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix), var(--ombre);
+}
 .actions-flottantes .action-bande.moment .libelle-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .actions-flottantes .fab { flex: 1 1 0; justify-content: center; gap: .3em; padding: 0 8px; }
 .actions-flottantes .fab svg { width: 1.2em; height: 1.2em; flex: none; }
 /* Palier mesuré dans WebKit (e2e « grand texte ») : « Moment difficile » ne garde que son icône, dans un carré de 48, comme
    en v11 (l'icône seule et ses marges ne faisaient que 40 de large, sous la cible de 44 : relecture de la tâche 4). */
+/* « Réduire la transparence » : le verre épais devient le fond de la page (tokens.css), sans flou. « Augmenter le contraste » :
+   le verre presque plein (tokens.css) et un contour net de 1,5 en --text-2, sauf sur l'aplat de « Émotion », qui a son anneau
+   (tâche 5 ; ici, après la règle des capsules : dans composants.css, de même poids, elles gardaient leur flou). */
+@media (prefers-reduced-transparency: reduce) {
+  .actions-flottantes :is(.action-bande, .fab) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .actions-flottantes :is(.action-bande:not(.moment), .fab) { box-shadow: inset 0 0 0 1.5px var(--text-2), var(--ombre); }
+}
 @container bande (max-width: 20.9em) {
   .actions-flottantes .action-bande.moment-difficile { width: auto; min-width: var(--cible-grille); padding: 0 10px; justify-content: center; }
   .actions-flottantes .moment-difficile .libelle-action { display: none; }
@@ -823,9 +838,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .titres-refuges > .libelle-section, .morceaux-moment > .libelle-section { padding: 4px 4px 0; overflow-wrap: anywhere; }
 .morceaux-moment > .note-refuges { padding: 0 4px; overflow-wrap: anywhere; }
 /* Les morceaux (v12) : une rangée par morceau, de 56 au moins, le titre en 16 puis l'artiste en 15, en --text-2 ; ni icône
-   ni chevron. Les filets de 0,5 commencent au texte, comme les listes d'iOS. Un titre sans espace passe à la ligne. */
-.liste-morceaux > li + li { border-top: 0; position: relative; }
-.liste-morceaux > li + li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: .5px; background: var(--line); }
+   ni chevron. Les filets de 0,5 commencent au texte, comme les listes d'iOS (ceux de toute liste groupée, composants.css). Un
+   titre sans espace passe à la ligne. */
 .ligne-morceau {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 8px 16px;
   color: var(--text); text-decoration: none; overflow-wrap: anywhere;
@@ -857,12 +871,42 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .ligne-plan > .btn-lien { font-size: var(--t-sous); }
 .ligne-plan > .btn-lien svg { width: 16px; height: 16px; }
 .separateur-plan { color: var(--text-2); font-size: var(--t-sous); }
-.voile-feuille { align-items: end; place-items: end center; padding: 0; }
+/* v13 (spec §3.5 ; feuille.js) : la feuille s'ouvre au ressort et se tire au doigt. Le voile assombri est une couche à part
+   (.voile-fond, --scrim comme la maquette), qui s'éclaircit à mesure qu'elle descend. Pendant sa sortie (data-sortie), la
+   feuille est inerte et le voile garde les touchers : ceux qui tombent sur la feuille encore visible lui reviennent aussi, et
+   rien ne traverse jusqu'à l'écran dessous (un voile sans pointeur laissait « Terminer » de la fiche cachée recevoir un
+   toucher sur le bas de la feuille ; relecture de la tâche 3). La poignée (38 × 5, --text-2 à 45 %, comme la maquette) et
+   la tête prennent le geste entier (touch-action: none) ; toute la feuille aussi quand son contenu ne défile pas
+   (data-fixe). La poignée est posée dans le padding du haut de la feuille, sa zone de prise (72 × 18) aussi : la mise en
+   page ne bouge pas. */
+.voile-feuille { align-items: end; place-items: end center; padding: 0; background: none; }
+.voile-fond { position: absolute; inset: 0; background: var(--scrim); }
 .feuille {
+  position: relative;
   width: 100%; max-width: 34rem; max-height: 85dvh; overflow-y: auto; background: var(--surface);
   border-radius: var(--r-feuille) var(--r-feuille) 0 0; padding: 18px var(--marge) calc(20px + var(--zone-bas));
   display: flex; flex-direction: column; gap: 12px;
+  /* Tirée vers le haut (l'élastique), elle ne laisse aucun trou sous elle : son fond se prolonge jusqu'en bas de l'écran.
+     Des ombres pleines de sa couleur, de 90 en 90 px jusqu'à 540 px (l'élastique monte moins que 0,55 fois le doigt) ; une
+     ombre ne fait ni défiler ni bouger la mise en page. Au repos, elles sont sous le bas de l'écran. */
+  box-shadow: 0 90px 0 var(--surface), 0 180px 0 var(--surface), 0 270px 0 var(--surface), 0 360px 0 var(--surface),
+    0 450px 0 var(--surface), 0 540px 0 var(--surface);
 }
+/* « Augmenter le contraste » (tâche 5 ; la maquette) : un contour net de 1,5 en --text-2, en haut et sur les côtés (le bas est
+   au bord de l'écran), ses ombres de prolongement gardées. Elle n'a pas de verre : « Réduire la transparence » n'y change rien. */
+@media (prefers-contrast: more) {
+  .feuille {
+    box-shadow: inset 0 1.5px 0 var(--text-2), inset 1.5px 0 0 var(--text-2), inset -1.5px 0 0 var(--text-2),
+      0 90px 0 var(--surface), 0 180px 0 var(--surface), 0 270px 0 var(--surface), 0 360px 0 var(--surface),
+      0 450px 0 var(--surface), 0 540px 0 var(--surface);
+  }
+}
+.feuille[data-fixe], .feuille-tete { touch-action: none; }
+.poignee { position: absolute; top: 0; left: 50%; width: 72px; height: 18px; margin-left: -36px; touch-action: none; }
+/* Ce qui se tire ne se sélectionne pas (corrections d'après la relecture finale, 17/12) : tirée par son titre à la souris, la
+   feuille surlignait « Mon plan » ; au doigt, tenu avant de tirer, iOS pouvait ouvrir sa loupe. Le contenu, lui, se sélectionne. */
+.poignee, .feuille-tete { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.poignee::before { content: ""; position: absolute; left: 17px; top: 6px; width: 38px; height: 5px; border-radius: 3px; background: var(--text-2); opacity: .45; }
 .feuille-tete { display: flex; align-items: center; justify-content: space-between; }
 .feuille-tete .fermer { font-weight: 600; }
 .feuille-tete .fermer svg { width: 18px; height: 18px; }
@@ -890,8 +934,9 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .sous-titre-etape { font-size: var(--t-sous); font-weight: 700; color: var(--text-2); }
 /* ---------- Émotion du moment (v9, spec §4 et §5 ; visuel-hwf.md) ----------
    Comme How We Feel : plein écran, sans barre d'onglets. Mesures en pt de l'iPhone (1 px CSS = 1 pt). v11 (spec §9) : ces
-   écrans suivent le thème. En sombre, le fond sombre de l'app (le noir de How We Feel jusqu'à la v12, la base pétrole
-   profond depuis la v12.1) ; en clair, le fond d'Aujourd'hui et des cartes blanches. Leurs couleurs passent par les jetons --moment-* (tokens.css), et par le CSS seul : rien n'est recalculé quand
+   écrans suivent le thème. Leur fond est celui de la v12.1 (--moment-fond, #f8f9fa en clair, #080b0d en sombre ; le noir de
+   How We Feel en sombre jusqu'à la v12), gelé depuis la v13 : ce n'est plus celui de l'app. En clair, leurs cartes sont
+   blanches. Leurs couleurs passent par les jetons --moment-* (tokens.css), et par le CSS seul : rien n'est recalculé quand
    le thème change, écran ouvert. Les bulles (fond, texte noir, halos) n'en dépendent pas. */
 .moment-plein { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--bg); color: var(--moment-texte); --anneau: var(--moment-focus); }
 /* Pas d'accent sur ces écrans (v12, spec §5.6) : leurs actions restent à l'encre, comme en v11. Sinon, un mot sans zone
@@ -899,12 +944,26 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    un bleu pétrole, voisin de la zone bleue). --action et --action-on sont redéclarés : sur la racine, ils valent déjà
    l'accent. Leurs choix et leurs champs gardent un fond plein, sans contour.
    Dans une carte (« Pour récupérer, je… », à l'écran 3), ce fond plein est --surface-2, comme en v11 : sur --surface,
-   « Arrêter », sans contour, ne serait plus qu'un mot sur la carte (relecture de la tâche 3). */
+   « Arrêter », sans contour, ne serait plus qu'un mot sur la carte (relecture de la tâche 3).
+   v13 (spec §2.1 a et b) : ces écrans sont gelés aux couleurs de la v12.1. La base y est redéclarée sur les --moment-* de la
+   v12.1 (tokens.css, en valeurs), l'aplat à l'encre n'a pas d'anneau, le focus reste à l'encre, et un choix fait y garde sa
+   coche (coche.js, ci-dessous). Le voile de « Supprimer ce relevé ? » (une confirmation, rendue dans ces écrans) garde celui
+   de la v12.1, le même dans les deux thèmes, et non le --scrim de la palette A (relecture de la tâche 3). */
 .moment-plein {
+  --bg: var(--moment-fond); --surface: var(--moment-surface); --surface-2: var(--moment-surface-2);
+  --text: var(--moment-texte); --text-2: var(--moment-texte-2); --line: var(--moment-ligne);
   --accent: var(--moment-plein); --sur-accent: var(--moment-plein-on); --accent-texte: var(--moment-plein);
   --action: var(--moment-plein); --action-on: var(--moment-plein-on);
   --fond-choix: var(--surface); --contour: transparent;
+  --anneau-choix: transparent; --focus: var(--moment-focus);
+  --scrim: rgba(10, 9, 8, .38);
 }
+/* La coche d'un choix fait (coche.js), devant son libellé, sur ces écrans seulement (v13 : ailleurs, un choix fait n'en a
+   plus). Une pastille souple non choisie garde la place de la coche dans ses marges, moitié de chaque côté (--demi-coche =
+   (coche 16 + écart 6) / 2) : le choix fait ne s'élargit pas et ne pousse pas ses voisins. */
+.moment-plein .pastille { --demi-coche: 11px; }
+.moment-plein [aria-pressed="true"] > .coche { display: inline-flex; }
+.moment-plein .pastilles.souples .pastille:not([aria-pressed="true"]) > .coche + * { margin-inline: var(--demi-coche); }
 .moment-plein .carte { --fond-choix: var(--surface-2); }
 /* Les boutons en verre, en haut (visuel §1.2 et §2.9) : capsules de 48 × 44, à 16 du bord, juste sous la barre d'état ;
    « verre » sombre, un liseré clair et une ombre intérieure (blanc translucide en clair, plus bas). Sur la carte,
@@ -1344,8 +1403,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 }
 .ligne-element-actions { flex: none; display: flex; align-items: center; gap: 8px; padding-block: 7px; }
 /* Le petit bouton lecture d'une ligne (les favoris, les listes des entrées) : une icône d'accent sans fond (v12, spec §5.4 :
-   une seule action en aplat par vue), dans une cible de 48. */
-.bouton-lecture.petit { width: 48px; height: 48px; background: none; color: var(--accent-texte); }
+   une seule action en aplat par vue), dans une cible de 48. Sans aplat, sans l'anneau du rond plein (v13). */
+.bouton-lecture.petit { width: 48px; height: 48px; background: none; box-shadow: none; color: var(--accent-texte); }
 .bouton-lecture.petit svg { width: 26px; height: 26px; }
 /* L'écran Programme (v8) : la présentation en 15 --text-2, une carte par étape (son titre 17/600 en tête, puis ses
    séances en rangées de liste 2b, chevron), la ligne fixe en bas. Une séance faite : une coche à l'encre (v12, spec §5.3 :
@@ -1367,10 +1426,11 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .ligne-exercice > svg { flex: none; width: 16px; height: 16px; color: var(--contour); }
 .ligne-fixe { font-size: var(--t-sous); line-height: 1.4; color: var(--text-2); text-align: center; padding: 2px 0 8px; }
 /* Le bouton lecture rond (v8) : l'accent (v12, spec §5.3 : une icône dit que c'est une commande, pas une émotion), comme
-   « Commencer » ; 84 au centre de l'anneau avant de commencer. « Réveil la nuit » l'éteint (--c-fill, .parcours.ecran-noir). */
+   « Commencer », avec l'anneau d'un aplat (v13) ; 84 au centre de l'anneau avant de commencer. « Réveil la nuit » l'éteint
+   (--c-fill, .parcours.ecran-noir), sans anneau. */
 .bouton-lecture {
   position: relative; flex: none; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); display: grid; place-items: center;
+  background: var(--c-fill, var(--action)); color: var(--c-on, var(--action-on)); box-shadow: inset 0 0 0 var(--anneau-epaisseur) var(--anneau-choix); display: grid; place-items: center;
 }
 .bouton-lecture svg { width: 28px; height: 28px; stroke-width: 2.2; }
 .bouton-lecture.grand { width: 84px; height: 84px; }
@@ -1458,7 +1518,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    3:1 sur la carte et --surface-2 (spec §5.2 ; 3,47:1 et 3,21:1), plus sombre que le texte : la nuit n'éclaire pas. */
 .parcours.ecran-noir {
   color: var(--text);
-  --text: #8e8f92; --text-2: #87888b; --action: #8e8f92; --accent: #8e8f92; --accent-texte: #8e8f92;
+  --text: #8e8f92; --text-2: #87888b; --action: #8e8f92; --accent: #8e8f92; --accent-texte: #8e8f92; --focus: #8e8f92;
   --surface: #141517; --surface-2: #1c1d1f; --line: #2a2b2d; --contour: #6a6c70;
   --c: #5c5e62; --c-fill: #303235; --c-on: #c4c5c8; --c-tint: #0e0f10; --c-tint-2: #16171a; --c-text: #8e8f92;
 }
@@ -1474,7 +1534,10 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
    texte), le volume avec sa cible de 44, le temps restant de la concentration en grand, « Arrêter » de toute la largeur.
    Le volume, comme sur iOS (v12, spec §5.3) : la partie remplie de la piste à l'accent, le reste en --contour (3:1 sur le fond),
    et le bouton blanc, détaché par une ombre et un filet. --part (de 0 à 1, posée par sons.js) mène la partie remplie jusqu'au
-   centre du bouton, qui va de 14 px du bord gauche à 14 px du bord droit. */
+   centre du bouton, qui va de 14 px du bord gauche à 14 px du bord droit. v13 (spec §3.2) : le citron n'est jamais un trait en
+   clair ; la partie remplie passe au vert du texte d'action (--accent-texte, le citron en sombre), le reste au filet (--line :
+   4,30:1 entre les deux en clair, 6,87:1 en sombre ; avec --contour, la partie remplie ne s'en distinguait plus, 1,30:1). Le
+   bouton blanc garde son filet --contour, qui porte le 3:1. */
 .segmente.choix-son { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .reglage-volume { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--t-sous); color: var(--text-2); }
 .reglage-volume > span { font-weight: 700; }
@@ -1482,7 +1545,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .reglage-volume input::-webkit-slider-runnable-track {
   height: 4px; border-radius: 2px;
   --rempli: calc(14px + (100% - 28px) * var(--part));
-  background: linear-gradient(90deg, var(--accent) var(--rempli), var(--contour) var(--rempli));
+  background: linear-gradient(90deg, var(--accent-texte) var(--rempli), var(--line) var(--rempli));
 }
 .reglage-volume input::-webkit-slider-thumb {
   -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; border: 0;
@@ -1526,7 +1589,8 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 /* Analyse v5 : Ma semaine, sélecteur collant, Mes jours, Ta journée, barres en jours */
 /* « Tes points positifs », « Tes gratitudes » : un texte sans espace passe à la ligne (relecture finale de la v11). */
 .lignes-semaine { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: var(--t-corps); line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.selecteur-periode { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: var(--bg); }
+/* v13 : collé sous la barre du haut (et sous le bandeau « Nouvelle version prête » quand il est là). */
+.selecteur-periode { position: sticky; top: calc(var(--h-bandeau) + var(--zone-haut) + var(--h-barre-haut)); z-index: 5; padding: 6px 0; background: var(--bg); }
 /* v6 : du plus bas au plus haut des anciennes notes d'un jour, sous le point de la note du jour */
 .g-trait { stroke: var(--donnee); stroke-width: 2; stroke-linecap: round; opacity: .7; }
 .g-choix { fill: var(--surface-2); }
@@ -1553,7 +1617,7 @@ html:has(main.aujourdhui) { scroll-padding-bottom: calc(var(--hauteur-onglets) +
 .legende-reperes { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--t-note); line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
 /* Le détail d'une colonne ou d'une barre touchée, dans la carte du graphique : sur le fond de l'écran (v12), et non sur
    --surface-2, où ses liens (« Voir ce jour », les dates, à l'accent) passaient sous 4,5:1 en clair en v12 (spec §5.3 ;
-   4,73:1 depuis la v12.1, la règle est gardée). */
+   4,73:1 en v12.1, 4,79:1 en v13, la règle est gardée). */
 .detail-colonne { font-size: var(--t-sous); line-height: 1.45; text-wrap: pretty; padding: 8px 10px; border-radius: var(--r-moyen); background: var(--bg); }
 .liste-barres { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .ligne-barre { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 2px 10px; align-items: center; }

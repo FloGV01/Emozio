@@ -19,14 +19,21 @@ import { installerParole } from '../aides/lecteur.js';
 // presque blanche, surfaces teintées de bleu pétrole, accent pétrole), le bandeau d'Aujourd'hui, les rubriques à plat, les
 // pilules, le grand titre de 40. Tâche B : plus de ligne sous le titre, le mot choisi de la carte reste un disque. Données
 // inventées. Horloge : jeudi 15 octobre 2026, 21:00 (390 × 844).
+// v13 (spec 2026-12-14, tâche 1) : la palette A (le citron) ; un choix fait n'a plus de coche (hors des écrans de l'émotion),
+// mais l'anneau de 2 px (--anneau-choix) ; le focus en --focus ; l'interrupteur allumé, un bouton --action-on ; les écrans de
+// l'émotion gardent les valeurs de la v12.1 (--moment-*). Le reste de ces attentes tient : il lit les jetons courants.
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const THEMES = [['light', clair], ['dark', sombre]];
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const contourDe = (t) => `${rgb(t.contour)} 0px 0px 0px 1px inset`;
+// v13 : l'anneau d'un choix fait, 2 px à l'intérieur, sapin en clair, transparent en sombre.
+const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? TRANSPARENT : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
 // v12.1 : un gris, ou une teinte de la base pétrole (teinte de 215 à 230°, saturation sous 0,05) : la base et l'encre des
-// graphiques, jamais l'accent (0,08 au moins).
-const dePetrole = (c) => { const o = oklch(c); return o.C < 0.02 || (o.C < 0.05 && o.H >= 215 && o.H <= 230); };
+// graphiques, jamais l'accent (0,08 au moins). v13 : un gris, ou une teinte de la base sapin (teinte de 120 à 180°,
+// saturation sous 0,08, comme jetons.test.js) ; le citron a 0,10 au moins. Filtre élargi avec la palette A : mesuré 0,074 au
+// plus (--fenetre en sombre) et de 133 à 174° (jetons.test.js le vérifie, et ce qu'il laisse passer des émotions).
+const dePetrole = (c) => { const o = oklch(c); return o.C < 0.02 || (o.C < 0.08 && o.H >= 120 && o.H <= 180); };
 const NOMS_BASE = ['bg', 'surface', 'surface-2', 'barre', 'line', 'contour', 'text', 'text-2', 'desactive', 'piste', 'fenetre', 'rond',
   'donnee', 'donnee-1', 'donnee-2', 'donnee-3'];
 
@@ -37,8 +44,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Chaque bouton d'un groupe : sa boîte, son style, son rayon vu (999px, celui de la planche, ramené par le navigateur à la
-// moitié de la plus petite dimension : une pilule), sa coche (montrée ou non, sa taille, sa couleur) et ce qui bouge.
+// moitié de la plus petite dimension : une pilule), sa coche (montrée ou non, sa taille, sa couleur) et ce qui bouge. v13
+// (tâche 3) : `rail`, le fond et le contour du groupe quand c'est un segmenté en rail sur une ligne (le rail les porte, ses
+// segments non choisis ne peignent rien), sinon null.
 const choixDe = (loc) => loc.evaluate(async (g) => {
+  const rail = g.classList.contains('rail-segmente') && !g.hasAttribute('data-sans-pouce')
+    ? [getComputedStyle(g).backgroundColor, getComputedStyle(g).boxShadow] : null;
   const rayonVu = (b) => {
     const r = b.getBoundingClientRect();
     return `${Math.min(parseFloat(getComputedStyle(b).borderTopLeftRadius), Math.round(r.width * 2) / 4, Math.round(r.height * 2) / 4)}px`;
@@ -52,43 +63,46 @@ const choixDe = (loc) => loc.evaluate(async (g) => {
     const vue = Boolean(coche) && getComputedStyle(coche).display !== 'none';
     return {
       nom: b.textContent.trim(), presse: b.getAttribute('aria-pressed'), boite: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 2) / 2),
-      fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow, transform: s.transform, rayon: rayonVu(b),
+      fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow, transform: s.transform, rayon: rayonVu(b), rail,
       coche: vue && { taille: Math.round(svg.getBoundingClientRect().width), trait: svg.getAttribute('stroke'), couleur: getComputedStyle(svg).color,
         cachee: coche.getAttribute('aria-hidden') },
     };
   });
 });
 
-test('v12 (3/9) · un choix fait garde sa coche, en clair et en sombre : un aplat d\'accent, le texte et la coche en --sur-accent, en 600 ; non fait, le fond --surface (v12.1) avec son contour, en pilule ; rien ne change de taille', async ({ page }) => {
+test('v12 (3/9) · un choix fait, en clair et en sombre : un aplat d\'accent, le texte en --sur-accent, en 600, avec l\'anneau de 2 px et sans coche (v13) ; non fait, le fond --surface (v12.1) avec son contour, en pilule (v13 : dans un segmenté, le rail les porte) ; rien ne change de taille', async ({ page }) => {
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     await viderBase(page);
-    // Une grille (Lieu), un segmenté (Sommeil), un Oui / Non (Traitement pris).
-    for (const [nom, choix] of [['Lieu', 'Congé / repos'], ['Sommeil', 'Bien'], ['Traitement pris', 'Partiel']]) {
+    // Une grille (Lieu), un segmenté (Sommeil), un Oui / Non (Traitement pris). v13 (tâche 3) : le segmenté et le Oui / Non
+    // sont des rails ; leurs segments non choisis ne peignent rien, le rail porte le fond --surface et le contour.
+    for (const [nom, choix, enRail] of [['Lieu', 'Congé / repos', false], ['Sommeil', 'Bien', true], ['Traitement pris', 'Partiel', true]]) {
       const quoi = `${schema} · ${nom} › ${choix}`;
+      const nonFait = enRail ? [TRANSPARENT, 'none'] : [rgb(t.surface), contourDe(t)];
       const avant = await choixDe(groupe(page, nom));
+      expect(avant[0].rail, `${quoi} : le rail`).toEqual(enRail ? [rgb(t.surface), contourDe(t)] : null);
       for (const b of avant) {
         expect(b.presse, `${quoi} : ${b.nom}`).toBe('false');
-        expect([b.fond, b.contour, b.graisse, b.coche], `${quoi} : ${b.nom}, non fait`).toEqual([rgb(t.surface), contourDe(t), '400', false]);
+        expect([b.fond, b.contour, b.graisse, b.coche], `${quoi} : ${b.nom}, non fait`).toEqual([...nonFait, '400', false]);
         expect(b.rayon, `${quoi} : ${b.nom}, en pilule`).toBe(`${b.boite[3] / 2}px`);
       }
       await toucher(page, nom, choix);
       const apres = await choixDe(groupe(page, nom));
       const fait = apres.find((b) => b.presse === 'true');
       expect(fait.nom, quoi).toContain(choix);
-      expect([fait.fond, fait.texte, fait.graisse, fait.contour], quoi).toEqual([rgb(t.accent), rgb(t['sur-accent']), '600', 'none']);
-      // La coche ✓ : au trait, de la couleur du texte, cachée aux lecteurs d'écran (aria-pressed dit l'état).
-      expect(fait.coche, quoi).toEqual({ taille: 16, trait: 'currentColor', couleur: rgb(t['sur-accent']), cachee: 'true' });
+      expect([fait.fond, fait.texte, fait.graisse, fait.contour], quoi).toEqual([rgb(t.accent), rgb(t['sur-accent']), '600', anneauDe(t)]);
+      // v13 : plus de coche ✓ (la coche de la v12 est partie, aria-pressed dit l'état, l'anneau et la graisse le montrent).
+      expect(fait.coche, quoi).toBe(false);
       expect(contraste(fait.texte, fait.fond), quoi).toBeGreaterThanOrEqual(4.5);
       // Rien ne change de taille ni de place : ni le choix fait, ni ses voisins, et aucun rebond.
       expect(apres.map((b) => b.boite), quoi).toEqual(avant.map((b) => b.boite));
       expect(apres.map((b) => b.transform), quoi).toEqual(apres.map(() => 'none'));
-      for (const b of apres.filter((x) => x.presse === 'false')) expect([b.fond, b.coche], `${quoi} : ${b.nom}`).toEqual([rgb(t.surface), false]);
+      for (const b of apres.filter((x) => x.presse === 'false')) expect([b.fond, b.coche], `${quoi} : ${b.nom}`).toEqual([nonFait[0], false]);
     }
   }
 });
 
-test('v12 (3/9) · dans un parcours, un chiffre choisi garde sa coche, en 700, sans rebond : sa boîte ne bouge pas', async ({ page }) => {
+test('v12 (3/9) · dans un parcours, un chiffre choisi, en 700, avec l\'anneau et sans coche (v13), sans rebond : sa boîte ne bouge pas', async ({ page }) => {
   const id = await page.evaluate(async () => (await window.__carnet.repo.episodes.creer({ date: '2026-10-14', heure: '18:42', emotion: 'emotion:colere', intensite: 7 })).id);
   await aller(page, `#/episode/${id}`);
   const fiche = page.getByRole('dialog', { name: 'Épisode' });
@@ -106,31 +120,32 @@ test('v12 (3/9) · dans un parcours, un chiffre choisi garde sa coche, en 700, s
   expect(await cinq.boundingBox()).toEqual(avant);
   const s = await cinq.evaluate(async (b) => {
     await Promise.all(b.getAnimations().map((a) => a.finished.catch(() => {})));
-    return [getComputedStyle(b).backgroundColor, getComputedStyle(b).fontWeight, getComputedStyle(b.querySelector('.coche')).display !== 'none'];
+    return [getComputedStyle(b).backgroundColor, getComputedStyle(b).fontWeight, getComputedStyle(b).boxShadow, b.querySelectorAll('.coche, svg').length];
   });
-  expect(s).toEqual([rgb(clair.accent), '700', true]);
+  expect(s).toEqual([rgb(clair.accent), '700', anneauDe(clair), 0]);
 });
 
-test('v12 (3/9) · la roue : une piste au contour, une fenêtre neutre, en pilules (v12.1) ; notée, un aplat d\'accent ; les champs, au fond --surface (v12.1) et au contour, un anneau d\'accent au focus, le micro en accent', async ({ page }) => {
+test('v12 (3/9) · la roue : une piste au contour, une fenêtre neutre, en pilules (v12.1) ; notée, un aplat d\'accent ; les champs, au fond --surface (v12.1) et au contour, un anneau --focus au focus (v13 : sapin en clair, citron en sombre), le micro en accent', async ({ page }) => {
   const roue = groupe(page, 'Durée de la nuit');
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
     const piste = await roue.evaluate((g) => [getComputedStyle(g).backgroundColor, getComputedStyle(g).boxShadow, getComputedStyle(g, '::before').backgroundColor,
       getComputedStyle(g).borderTopLeftRadius, getComputedStyle(g, '::before').borderTopLeftRadius]);
     expect(piste, schema).toEqual([rgb(t.piste), contourDe(t), rgb(t.fenetre), '999px', '999px']);
-    // Le champ des points positifs, au fond --surface et au contour ; au focus, l'anneau d'accent ; le micro en accent.
+    // Le champ des points positifs, au fond --surface et au contour ; au focus, l'anneau --focus (v13 ; l'accent avant, que le
+    // citron rendrait invisible en clair) ; le micro en accent.
     const champ = page.locator('#points-positifs');
     expect(await champ.evaluate((c) => [getComputedStyle(c).backgroundColor, getComputedStyle(c).boxShadow]), schema).toEqual([rgb(t.surface), contourDe(t)]);
     await champ.focus();
     expect(await champ.evaluate((c) => [getComputedStyle(c).borderTopColor, getComputedStyle(c).boxShadow]), schema)
-      .toEqual([rgb(t.accent), `${rgb(t.accent)} 0px 0px 0px 1px`]);
+      .toEqual([rgb(t.focus), `${rgb(t.focus)} 0px 0px 0px 1px`]);
     const micro = page.locator('.champ-avec-dicter', { has: champ }).getByRole('button', { name: 'Dicter' });
     expect(await micro.evaluate((b) => getComputedStyle(b).color), schema).toBe(rgb(t['accent-texte']));
     await champ.blur();
   }
 });
 
-test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent et un bouton blanc ; éteint, un rail neutre au contour', async ({ page }) => {
+test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent bordé de l\'anneau et un bouton --action-on (v13 : sapin ; blanc avant) ; éteint, un rail neutre au contour', async ({ page }) => {
   await aller(page, '#/reglages/journee');
   const inter = page.getByRole('switch', { name: 'Afficher Mes gratitudes' });
   await expect(inter).toHaveAttribute('aria-checked', 'true');
@@ -141,7 +156,7 @@ test('v12 (3/9) · l\'interrupteur, comme sur iOS : allumé, un rail d\'accent e
   });
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
-    expect(await style(), `${schema} : allumé`).toEqual([rgb(t.accent), rgb(t.accent), 'rgb(255, 255, 255)']);
+    expect(await style(), `${schema} : allumé`).toEqual([rgb(t.accent), t['anneau-choix'] === 'transparent' ? TRANSPARENT : rgb(t['anneau-choix']), rgb(t['action-on'])]);
     await inter.click();
     await expect(inter).toHaveAttribute('aria-checked', 'false');
     expect(await style(), `${schema} : éteint`).toEqual([rgb(t['surface-2']), rgb(t.contour), rgb(t.contour)]);
@@ -201,14 +216,15 @@ test('v12 (3/9) · l\'écran 3 de l\'émotion, carte « Pour récupérer, je… 
     });
     const m = await mesure();
     const quoi = `${schema} · respiration en cours`;
-    expect(m.carte, quoi).toBe(rgb(t.surface));
+    // v13 : ces écrans gardent la surface de la v12.1 (--moment-surface, --moment-surface-2).
+    expect(m.carte, quoi).toBe(rgb(t['moment-surface']));
     // Le cercle : un bord opaque, à l'encre des écrans de l'émotion (le plein des ronds, comme en v11), lisible sur la carte.
     expect(m.bord, quoi).toEqual(['2px', 'solid', rgb(t['moment-plein'])]);
     expect(contraste(m.bord[2], m.carte), quoi).toBeGreaterThanOrEqual(3);
     expect(m.bord[2], `${quoi} : jamais l'accent`).not.toBe(rgb(t.accent));
     // « Arrêter » : un bouton neutre, au fond --surface-2 dans la carte (sans contour dans ces écrans), comme en v11.
     expect(m.arreter.fond, quoi).not.toBe(m.carte);
-    expect(m.arreter.fond, quoi).toBe(rgb(t['surface-2']));
+    expect(m.arreter.fond, quoi).toBe(rgb(t['moment-surface-2']));
     // Arrêtée : le cercle reste cerclé.
     await arreter.click();
     await expect(carte.getByRole('button', { name: 'Commencer', exact: true })).toBeVisible();
@@ -229,6 +245,12 @@ const HAUTEUR_SOIR_SPORT_V11 = 1915;
 // v11, au-delà des +120 de la spec v12 §5.4. Les valeurs 3a du bandeau étant définitives, ce dépassement attend l'utilisateur
 // (docs/decisions.md, v12.1.0, « En attente de l'utilisateur ») : le passage de 21:00 garde ses +120 ; celui de 01:30 ne
 // tolère que la hauteur de cette ligne en plus, et rien d'autre.
+// v13 (tâche 2 : plus de bandeau, capsules flottantes, la page garde --reserve-actions en bas), mesuré le 14/12/2026 dans
+// WebKit de la même façon, en clair comme en sombre : 1731 px fermée (+120 sur la v11 : la limite, tout juste ; 1729 en
+// v12.1), 1985 avec « Sport en détail » ouvert (+70 ; 2 rangées de types depuis la tâche 1) ; à 01:30, 1753 et 2007 (+22,
+// la ligne « Encore jeudi »). Les limites ne bougent pas ; une tâche qui ajoute 1 px à la page fermée les dépasse.
+// Mesure finale de la v13 (tâche 6, 16/12/2026, de la même façon) : 1727 px fermée (+116 sur la v11 ; −4 à la tâche 4, les
+// grands titres resserrés), 1981 avec « Sport en détail » ouvert ; à 01:30, 1749 et 2003. Les limites n'ont pas bougé.
 const LIGNE_VEILLE = 22;
 
 test('v12 (4/9) · la page du soir, remplie comme le contrôle, grandit de 120 px au plus depuis la v11 (390 × 844, texte par défaut), en clair et en sombre, « Sport en détail » fermé puis ouvert ; avant 4 h, la seule ligne « Encore jeudi » en plus (réserve de la v12.1)', async ({ page }) => {
@@ -253,13 +275,15 @@ test('v12 (4/9) · la page du soir, remplie comme le contrôle, grandit de 120 p
       expect(hauteur - HAUTEUR_SOIR_V11, `${schema} · ${quand} : ${hauteur} px, contre ${HAUTEUR_SOIR_V11} en v11`).toBeLessThanOrEqual(120 + veille);
       if (veille) expect(hauteur - soir[`${schema} fermée`], `${schema} · ${quand} : rien d'autre ne grandit`).toBe(veille);
       soir[`${schema} fermée`] = hauteur;
-      // « Sport en détail » ouvert (il remplit « tout ») : les 7 types d'activité tiennent sur 3 rangées, comme en v11.
+      // « Sport en détail » ouvert (il remplit « tout ») : les 7 types d'activité tenaient sur 3 rangées en v11 et en v12.1.
+      // v13 : sans coche, les pastilles souples ne gardent plus sa place (--demi-coche, 11 px de chaque côté de chaque pastille non choisie) ;
+      // mesuré le 14/12/2026 dans WebKit, à 390 × 844 : 2 rangées, en clair et en sombre. La page n'en est que plus courte.
       await page.getByRole('button', { name: 'Sport en détail', exact: true }).click();
       const types = groupe(page, 'Activité 1 : type');
       await expect(types.getByRole('button')).toHaveCount(7);
       await stabiliser(page);
       const rangees = await types.evaluate((g) => new Set([...g.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
-      expect(rangees, `${schema} : les types d'activité`).toBe(3);
+      expect(rangees, `${schema} : les types d'activité`).toBe(2);
       const ouverte = await page.evaluate(() => document.documentElement.scrollHeight);
       expect(ouverte - HAUTEUR_SOIR_SPORT_V11, `${schema} · ${quand}, Sport en détail : ${ouverte} px, contre ${HAUTEUR_SOIR_SPORT_V11} en v11`).toBeLessThanOrEqual(120 + veille);
       if (veille) expect(ouverte - soir[`${schema} ouverte`], `${schema} · ${quand}, Sport en détail : rien d'autre ne grandit`).toBe(veille);
@@ -359,8 +383,9 @@ test('v12 (4/9) · aucune couleur de rubrique sur Aujourd\'hui : hors des zones 
 // seul à la ligne, à gauche sous le titre) ; chaque action de la bande garde une cible de 44 sur 44 (« Moment difficile »
 // réduit à son icône ne faisait que 40 de large) ; « nuit dernière » ne sort pas de sa carte, et la page ne défile pas de
 // côté jusqu'à 40 px (au-delà, « Télétravail », d'un seul mot, déborde déjà en v11).
-test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et 375, aujourd\'hui et deux jours passés), le grand titre plafonné à 48 px ; l\'en-tête, la bande et « Congé / repos » avec sa coche ne débordent pas de côté ; ‹ et › restent ensemble à droite ; les actions de la bande gardent 44 de large', async ({ page }) => {
+test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et 375, aujourd\'hui et deux jours passés), le grand titre plafonné à 48 px ; l\'en-tête, la bande et « Congé / repos » choisie (sans coche depuis la v13) ne débordent pas de côté ; ‹ et › restent ensemble à droite ; les actions de la bande gardent 44 de large', async ({ page }) => {
   const titre = page.getByRole('heading', { level: 1 });
+  const congeLignes = new Set();
   for (const [jour, nom] of [[null, 'Aujourd\'hui, Jeudi 15 octobre'], ['2026-10-14', 'Mercredi 14 octobre'], ['2026-09-30', 'Mercredi 30 septembre']]) {
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; document.body.style.fontSize = ''; });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -396,10 +421,17 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
           verifier(sous, sous.closest('.carte-champ').getBoundingClientRect());
           const coche = conge.querySelector('.coche');
           const rayon = [Number.parseFloat(getComputedStyle(conge).borderTopLeftRadius), conge.getBoundingClientRect().height];
+          // v13 (plan, tâche 4) : ses lignes de texte, et si l'une sort de la pilule en hauteur.
+          const plage = document.createRange();
+          plage.selectNodeContents(conge.querySelector('.libelle-choix') || conge);
+          const boite = conge.getBoundingClientRect();
+          const lignesConge = [...plage.getClientRects()].filter((q) => q.width > 0);
+          const conge2 = { lignes: new Set(lignesConge.map((q) => Math.round(q.top))).size, haut: Math.round(boite.height),
+            dedans: lignesConge.every((q) => q.top >= boite.top - 0.5 && q.bottom <= boite.bottom + 0.5) };
           const [prec, suiv] = [...document.querySelectorAll('.nav-jour')].map((b) => b.getBoundingClientRect());
           const ligne = document.querySelector('.ligne-jour').getBoundingClientRect();
           return { fautes, grand: Number.parseFloat(getComputedStyle(document.querySelector('.grand-titre')).fontSize),
-            coche: Boolean(coche) && getComputedStyle(coche).display !== 'none', rayon,
+            coche: Boolean(coche) && getComputedStyle(coche).display !== 'none', rayon, conge2,
             navs: { rangee: Math.abs(prec.top - suiv.top) < 0.5, ordre: suiv.left >= prec.right - 0.5, bord: Math.abs(suiv.right - ligne.right) < 0.5 },
             actions: [...document.querySelectorAll('.actions-flottantes > a')].map((a) => [a.getAttribute('aria-label') || a.textContent.trim(),
               Math.round(a.getBoundingClientRect().width), Math.round(a.getBoundingClientRect().height)]),
@@ -407,12 +439,18 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
         });
         expect(m.fautes, quoi).toEqual([]);
         expect(m.grand, quoi).toBeCloseTo(Math.min(2.35 * px, 48), 1);
-        expect(m.coche, `${quoi} : la coche de « Congé / repos »`).toBe(true);
+        expect(m.coche, `${quoi} : « Congé / repos » n'a plus de coche (v13)`).toBe(false);
         // Son rayon est celui de la planche, 999, à toute taille (décision de l'utilisateur du 16/11 ; 26 depuis la relecture de
         // la tâche A jusque-là) : passée sur deux lignes, « Congé / repos » est un ovale, dont le bord touche le libellé dès
         // 40 px, et coupe l'« é » et le « s » à 47 et à 53 px, un défaut accepté (docs/decisions.md, v12.1.0). Le texte ne sort
         // pas de la boîte de la pastille, ni la pastille de sa rubrique (fautes, plus haut).
         expect(m.rayon[0], `${quoi} : le rayon de « Congé / repos » (${m.rayon[1]} de haut)`).toBe(999);
+        // v13 (plan, tâche 4) : « Congé / repos » tient dans une pilule de 44 au moins, sur une ligne ou sur deux (dès que le texte
+        // grandit), ses lignes dedans, de haut en bas.
+        expect(m.conge2.haut, `${quoi} : « Congé / repos », ${m.conge2.lignes} ligne(s)`).toBeGreaterThanOrEqual(44);
+        expect(m.conge2.lignes, `${quoi} : « Congé / repos » sur une ou deux lignes`).toBeLessThanOrEqual(2);
+        expect(m.conge2.dedans, `${quoi} : les lignes de « Congé / repos » dans sa pilule`).toBe(true);
+        congeLignes.add(m.conge2.lignes);
         expect(m.navs, `${quoi} : ‹ et › ensemble, à droite`).toEqual({ rangee: true, ordre: true, bord: true });
         // Un jour passé n'a pas d'Émotion : « Moment difficile » et « + Épisode ».
         expect(m.actions.length, quoi).toBe(jour ? 2 : 3);
@@ -423,17 +461,22 @@ test('v12 (4/9) · point de vigilance 4 : en très grand texte (17 à 53, 390 et
       }
     }
   }
+  // Le cas que le plan nomme, vu au moins une fois : « Congé / repos » sur deux lignes (à 375, dès le texte par défaut, dans sa
+  // colonne de la grille du Lieu ; à 390, il y tient encore sur une ligne), dans sa pilule de 44 au moins.
+  expect([...congeLignes].sort(), '« Congé / repos » : ses nombres de lignes').toContain(2);
 });
 
 
 // ---------- v12.1 (tâche A) : les formes « 3a » (docs/design/retour-claude-design-v3/formes-3a.css) ----------
 
-// Aujourd'hui, avec les zones sûres de l'iPhone (47 en haut) : l'en-tête est un bandeau --surface, bord à bord et jusqu'en haut
-// de l'écran (sa marge intérieure du haut, la zone sûre + 10), coins du bas à 30 ; la date en capsule --bg, en pilule ; le grand
-// titre en 40/47, 700. Les rubriques sont à plat (ni fond ni rayon, rien sur les côtés), un filet --line au-dessus, sauf la
-// première sous le bandeau ; leur titre en 700. Une carte (les replis) a le rayon 24 ; la bande du bas, ses boutons en pilule.
-// Avec « ‹ Retour », puis sous le bandeau « Nouvelle version prête », le bandeau tient : bord à bord, sous la barre ou le bandeau.
-test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en haut, la date en capsule, le grand titre de 40, les rubriques à plat séparées d\'un filet, les cartes de 24, la bande en pilules ; avec « ‹ Retour » et sous « Nouvelle version prête », en clair et en sombre', async ({ page }) => {
+// Aujourd'hui, avec les zones sûres de l'iPhone (47 en haut) : la date en capsule, en pilule ; le grand titre en 40/47, 700. Les
+// rubriques sont à plat (ni fond ni rayon, rien sur les côtés), un filet --line au-dessus, sauf la première sous l'en-tête ; leur
+// titre en 700. Une carte (les replis) a le rayon 24 ; la bande du bas, ses boutons en pilule.
+// v13 (spec §3.4, tâche 2) : plus de bandeau. L'en-tête n'a ni fond ni rayon, il est dans les marges de la page, sous la zone
+// sûre (12 de marge intérieure en haut ; v12.1 : un bandeau --surface bord à bord jusqu'en haut de l'écran, la zone sûre + 10,
+// coins du bas à 30), et la date passe en capsule --surface (--bg sur le bandeau). Avec « ‹ Retour » (dans la barre du haut,
+// v13), l'en-tête vient 2 sous la barre ; sous le bandeau « Nouvelle version prête », la barre vient sous lui.
+test('v12.1 (A) · Aujourd\'hui : l\'en-tête sans bandeau dans les marges de la page (v13), la date en capsule, le grand titre de 40, les rubriques à plat séparées d\'un filet, les cartes de 24, la bande en pilules ; avec « ‹ Retour » et sous « Nouvelle version prête », en clair et en sombre', async ({ page }) => {
   await simulerZonesSures(page);
   await verserControle(page);
   const mesure = () => page.evaluate(() => {
@@ -449,14 +492,17 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
         gauche: Math.round(b.left), droite: Math.round(b.right), titre: s(c.querySelector('.titre-rubrique')).fontWeight };
     });
     const bandeau = document.querySelector('.bandeau');
+    const barre = document.querySelector('main > .barre-haut');
     return {
       fond: s(entete).backgroundColor, rayon: rayons(entete), boite: [r.left, r.right, Math.round(r.top)], largeur: innerWidth,
       paddingHaut: s(entete).paddingTop, sousBandeau: bandeau ? Math.round(bandeau.getBoundingClientRect().bottom) : 0,
+      sousBarre: Math.round(barre.getBoundingClientRect().bottom), retour: Boolean(barre.querySelector('.retour')),
       // L'interlettrage, en em de sa taille (.03em de 13 px, --t-note). Le rayon : 999, celui de la planche (la moitié de sa
       // hauteur d'une ligne de la relecture finale au 16/11 ; plus bas, la capsule sur deux lignes).
       capsule: [s(sur).backgroundColor, s(sur).borderTopLeftRadius, s(sur).paddingTop, s(sur).paddingLeft,
         (parseFloat(s(sur).letterSpacing) / parseFloat(s(sur).fontSize)).toFixed(3)],
-      grand: [Math.round(parseFloat(s(grand).fontSize) * 100) / 100, Math.round(parseFloat(s(grand).lineHeight) * 100) / 100, s(grand).fontWeight],
+      grand: [Math.round(parseFloat(s(grand).fontSize) * 100) / 100, Math.round(parseFloat(s(grand).lineHeight) * 100) / 100, s(grand).fontWeight,
+        (parseFloat(s(grand).letterSpacing) / parseFloat(s(grand).fontSize)).toFixed(3)],
       rubriques, premiere: document.querySelector('.entete-jour + .carte-champ') === document.querySelector('.aujourdhui .carte-champ'),
       carte: s(document.querySelector('.replis.carte')).borderTopLeftRadius,
       bande: [...document.querySelectorAll('.actions-flottantes > a')].map((a) => s(a).borderTopLeftRadius),
@@ -470,20 +516,24 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
       if (bandeauMaj) await page.evaluate(() => window.__carnet.etatApp.maj({ majDisponible: true }));
       await aller(page, '#/aujourdhui');
       await aller(page, aller_);
-      if (aller_ !== '#/aujourdhui') await expect(page.locator('.entete-jour .barre-retour')).toBeVisible();
+      if (aller_ !== '#/aujourdhui') await expect(page.locator('main > .barre-haut .barre-retour')).toBeVisible();
       if (bandeauMaj) await expect(page.locator('.bandeau')).toBeVisible();
       await expect(page.locator('.aujourdhui .ligne-rdv, .aujourdhui .ligne-evenement').first()).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await stabiliser(page);
       const m = await mesure();
       const quoi = `${schema} · ${cas}`;
-      expect([m.fond, m.rayon], quoi).toEqual([rgb(t.surface), '0px 0px 30px 30px']);
-      // Bord à bord, et jusqu'en haut de l'écran (sous le bandeau « Nouvelle version prête », qui prend la zone sûre).
-      expect(m.boite, quoi).toEqual([0, m.largeur, m.sousBandeau]);
-      expect(m.paddingHaut, quoi).toBe(bandeauMaj ? '10px' : '57px');
-      expect(m.capsule, quoi).toEqual([rgb(t.bg), '999px', '5px', '12px', '0.030']);
-      // 2,35 rem et 2,75 rem de 17 px : 40 / 47 (le grand titre de 3a ; 34 / 41 en v12).
-      expect(m.grand, quoi).toEqual([39.95, 46.75, '700']);
+      expect([m.fond, m.rayon], quoi).toEqual([TRANSPARENT, '0px 0px 0px 0px']);
+      // Dans les marges de la page ; sous la zone sûre (Aujourd'hui), 2 sous la barre du haut (avec « ‹ Retour »), et la zone
+      // sûre n'est pas comptée deux fois sous le bandeau « Nouvelle version prête ».
+      expect(m.retour, quoi).toBe(aller_ !== '#/aujourdhui');
+      expect(m.boite, quoi).toEqual([16, m.largeur - 16, m.retour ? m.sousBarre + 2 : m.sousBandeau + (bandeauMaj ? 0 : 47)]);
+      if (bandeauMaj) expect(m.sousBarre, quoi).toBe(m.sousBandeau + 44);
+      expect(m.paddingHaut, quoi).toBe('12px');
+      expect(m.capsule, quoi).toEqual([rgb(t.surface), '999px', '5px', '12px', '0.030']);
+      // 2,35 rem de 17 px : 40 (le grand titre de 3a ; 34 en v12). v13 (spec §2.1 i, tâche 4) : l'interligne serré de la maquette,
+      // 1,05 de la taille (42 ; 47 en v12.1, 2,75 rem), et l'interlettrage de −0,022 em (+0,01 em en v12.1).
+      expect(m.grand, quoi).toEqual([39.95, 41.95, '700', '-0.022']);
       // Les rubriques : à plat, rien sur les côtés (de la marge de 16 au bord droit moins 16), un filet au-dessus sauf la première.
       expect(m.rubriques.length, quoi).toBeGreaterThan(4);
       for (const [i, x] of m.rubriques.entries()) {
@@ -493,7 +543,7 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
         expect(x.padding, `${quoi} · rubrique ${i + 1}`).toBe(premiere ? '6px 0px 8px 0px' : '14px 0px 8px 0px');
         expect(x.gauche >= 16 && x.droite <= m.largeur - 16, `${quoi} · rubrique ${i + 1} dans les marges`).toBe(true);
       }
-      expect(m.premiere, `${quoi} : la première rubrique suit le bandeau`).toBe(aller_ === '#/aujourdhui');
+      expect(m.premiere, `${quoi} : la première rubrique suit l'en-tête`).toBe(aller_ === '#/aujourdhui');
       expect(m.carte, quoi).toBe('24px');
       expect(m.bande.length, quoi).toBeGreaterThan(1);
       expect(m.bande.every((x) => x === '999px'), `${quoi} : la bande en pilules`).toBe(true);
@@ -505,9 +555,9 @@ test('v12.1 (A) · Aujourd\'hui : l\'en-tête en bandeau bord à bord jusqu\'en 
 // de la planche, à la lettre) : au rayon 999, à toute taille. Sur une ligne (17 px), une pilule, dont aucune lettre ne sort. Sur
 // deux lignes (47 et 53 px, le lundi 16 novembre, le plus long), un ovale : son bord arrondi touche les lettres droites qui
 // ouvrent et ferment ses lignes (le « L » de LUNDI, le « N » de NOVEMBRE), un défaut accepté de la planche (docs/decisions.md,
-// v12.1.0), noté dans les annotations du test ; les lignes restent dans la boîte de la capsule, et la capsule dans le bandeau et
-// dans l'écran. À 390 et à 375, en clair et en sombre.
-test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : au rayon 999 de la planche, une pilule sur une ligne, dont aucune lettre ne sort ; un ovale sur deux lignes, dans le bandeau', async ({ page }) => {
+// v12.1.0), noté dans les annotations du test ; les lignes restent dans la boîte de la capsule, et la capsule dans l'en-tête (le
+// bandeau jusqu'à la v12.1) et dans l'écran. À 390 et à 375, en clair et en sombre.
+test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : au rayon 999 de la planche, une pilule sur une ligne, dont aucune lettre ne sort ; un ovale sur deux lignes, dans l\'en-tête', async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 10, 16, 21, 0));
   await page.reload();
   await appPrete(page);
@@ -540,7 +590,12 @@ test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : 
       }
     }
     return { lignes: Math.round((r.height - 10) / parseFloat(s.lineHeight)), rayonCss: s.borderTopLeftRadius, rayon, demi: r.height / 2, sorties, horsBoite,
-      dansBandeau: r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 && r.right <= innerWidth + 0.5 };
+      // v13 : plus de bandeau bord à bord ; l'en-tête est dans les marges de la page. Mesuré le 14/12/2026, puis le 17/12 (WebKit,
+      // en clair et en sombre) : dès 40 px de texte, à 47 et 53 px aussi, la capsule dépasse de 4 px la boîte de l'en-tête à droite
+      // (378 contre 374 à 390 de large, 363 contre 359 à 375), dans la marge de la page, comme elle dépassait déjà du contenu du
+      // bandeau en v12.1 (dans sa marge intérieure). On la veut dans l'en-tête en hauteur et à gauche, et à droite dans la marge
+      // (16) et dans l'écran : la tolérance à droite passe de 0,5 à 16,5 px (docs/decisions.md, v13.0.0, « Mesures finales »).
+      dansLEntete: r.left >= b.left - 0.5 && r.right <= b.right + 16.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5 && r.right <= innerWidth + 0.5 };
   });
   for (const [schema] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
@@ -555,7 +610,7 @@ test('v12.1 · la capsule de la date en très grand texte (lundi 16 novembre) : 
         expect(m.rayonCss, quoi).toBe('999px');
         expect(Math.abs(m.rayon - m.demi), `${quoi} : une pilule, ou un ovale`).toBeLessThan(0.5);
         expect(m.horsBoite, `${quoi} : les lignes dans la boîte de la capsule`).toEqual([]);
-        expect(m.dansBandeau, `${quoi} : la capsule dans le bandeau`).toBe(true);
+        expect(m.dansLEntete, `${quoi} : la capsule dans l'en-tête (sa marge à droite comprise)`).toBe(true);
         if (px === 17) expect(m.sorties, quoi).toEqual([]);
         else if (m.sorties.length) test.info().annotations.push({ type: 'défaut accepté (planche)', description: `${quoi} : ${m.sorties.join(', ')}` });
       }
@@ -627,7 +682,8 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     window.__panne = true;
     j.patch = (...a) => (window.__panne ? Promise.reject(new Error('panne d\'essai')) : vrai.apply(j, a));
   });
-  // Ce que l'en-tête montre sous sa ligne de titre : sa hauteur, et les textes visibles qui y sont peints.
+  // Ce que l'en-tête montre sous sa ligne de titre : sa hauteur, et les textes visibles qui y sont peints. v13 (spec §3.4) : sans
+  // bandeau, l'en-tête finit 8 sous sa ligne de titre (sa marge intérieure du bas ; 18 dans le bandeau de la v12.1).
   const dessous = () => entete.evaluate((e) => {
     const ligne = e.querySelector('.ligne-jour').getBoundingClientRect();
     const textes = [...e.querySelectorAll('*')].filter((x) => !x.closest('.ligne-jour, .barre-retour, .visuellement-cache')
@@ -641,7 +697,7 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     await expect(page.locator('.liste-evenements > li')).toHaveCount(3);
     await expect(entete.locator('.zones-jour, .sous-jour')).toHaveCount(0);
     await expect(page.getByRole('img', { name: /^Émotions/ })).toHaveCount(0);
-    expect(await dessous(), schema).toEqual({ hauteur: 18, textes: [] });
+    expect(await dessous(), schema).toEqual({ hauteur: 8, textes: [] });
     await expect(annonce).toHaveAttribute('aria-live', 'polite');
     await expect(annonce).toHaveClass('visuellement-cache');
     await expect(annonce).toHaveText('');
@@ -651,9 +707,10 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     await expect(annonce).toHaveText('Enregistré');
     await expect(annonce).toHaveClass('visuellement-cache');
     expect(await annonce.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; }), schema).toEqual([1, 1]);
-    expect(await dessous(), schema).toEqual({ hauteur: 18, textes: [] });
+    expect(await dessous(), schema).toEqual({ hauteur: 8, textes: [] });
     expect(await premiere(), schema).toBe(avant);
-    // Une panne d'écriture : le message, visible sous le titre, dans le bandeau, en --text, et toujours annoncé.
+    // Une panne d'écriture : le message, visible sous le titre, dans l'en-tête (le bandeau jusqu'à la v12.1), en --text, et
+    // toujours annoncé.
     await installerPanne();
     await toucher(page, 'Lieu', 'Bureau');
     await expect(annonce).toHaveText(ECHEC);
@@ -662,9 +719,9 @@ test('v12.1 (B) · sous le titre d\'Aujourd\'hui, plus de ligne : ni points des 
     expect((await dessous()).textes, schema).toEqual([ECHEC]);
     const vu = await annonce.evaluate((e) => {
       const [r, b, g] = [e, e.closest('.entete-jour'), e.closest('.entete-jour').querySelector('.grand-titre')].map((x) => x.getBoundingClientRect());
-      return { couleur: getComputedStyle(e).color, sousLeTitre: r.top >= g.bottom - 0.5, dansLeBandeau: r.bottom <= b.bottom - 17.5 };
+      return { couleur: getComputedStyle(e).color, sousLeTitre: r.top >= g.bottom - 0.5, dansLEntete: r.bottom <= b.bottom - 7.5 };
     });
-    expect(vu, schema).toEqual({ couleur: rgb(t.text), sousLeTitre: true, dansLeBandeau: true });
+    expect(vu, schema).toEqual({ couleur: rgb(t.text), sousLeTitre: true, dansLEntete: true });
     // La panne passée (le nouvel essai, 1,5 s plus tard, réussit) : « Enregistré » annoncé, la ligne repart.
     await page.evaluate(() => { window.__panne = false; });
     await expect(annonce).toHaveText('Enregistré');
@@ -913,9 +970,10 @@ test('v12 (5/9) · une seule action en aplat par vue : « Reprendre » dans Bien
     await expect(entrees.getByRole('link')).toHaveCount(5);
     await expect(page.locator('.bien-etre .ligne-element')).toHaveCount(2);
     expect(await aplats(page, rgb(t.accent)), schema).toEqual(['Commencer Expiration longue']);
+    // v13 : sans aplat, sans l'anneau du rond plein (box-shadow: none).
     const petits = await page.locator('.bien-etre .bouton-lecture.petit').evaluateAll((l) => l.map((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color,
-      Math.round(b.getBoundingClientRect().width)]));
-    expect(petits, schema).toEqual([[TRANSPARENT, rgb(t['accent-texte']), 48], [TRANSPARENT, rgb(t['accent-texte']), 48]]);
+      Math.round(b.getBoundingClientRect().width), getComputedStyle(b).boxShadow]));
+    expect(petits, schema).toEqual([[TRANSPARENT, rgb(t['accent-texte']), 48, 'none'], [TRANSPARENT, rgb(t['accent-texte']), 48, 'none']]);
     for (const r of await rangees(entrees)) {
       expect([r.fond, r.icone, r.chevron], `${schema} · ${r.texte}`).toEqual([TRANSPARENT, rgb(t['accent-texte']), rgb(t.contour)]);
     }
@@ -940,7 +998,7 @@ test('v12 (5/9) · une seule action en aplat par vue : « Reprendre » dans Bien
 
 // Spec §5.3 : le curseur de volume, comme sur iOS, sa partie remplie à l'accent jusqu'au bouton, blanc. WebKit ne donne pas le
 // style calculé des pseudo-éléments du curseur : on lit la part remplie (--part, posée par sons.js) et la feuille de style.
-test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie de la piste suit la valeur, à l\'accent ; le bouton est blanc', async ({ page }) => {
+test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie de la piste suit la valeur, au texte d\'action (v13 : le citron n\'est jamais un trait en clair), le reste au filet ; le bouton est blanc', async ({ page }) => {
   await aller(page, '#/sons');
   const volume = page.getByRole('slider', { name: 'Volume' });
   await expect(volume).toHaveValue('0.5');
@@ -956,8 +1014,12 @@ test('v12 (5/9) · le volume des sons de fond, comme sur iOS : la part remplie d
     return { piste: de('slider-runnable-track').style.getPropertyValue('background-image') || de('slider-runnable-track').style.background,
       bouton: de('slider-thumb').style.backgroundColor };
   });
-  expect(regles.piste).toContain('var(--accent) var(--rempli)');
-  expect(regles.piste).toContain('var(--contour) var(--rempli)');
+  // v13 (spec §3.2) : --accent-texte (vert en clair, citron en sombre) et --line, à 4,30:1 l'un de l'autre en clair (avec
+  // --contour, 1,30:1 seulement). L'accent en trait (1,26:1 sur le fond clair) disparaîtrait.
+  expect(regles.piste).toContain('var(--accent-texte) var(--rempli)');
+  expect(regles.piste).toContain('var(--line) var(--rempli)');
+  expect(contraste(clair['accent-texte'], clair.line)).toBeGreaterThanOrEqual(3);
+  expect(contraste(sombre['accent-texte'], sombre.line)).toBeGreaterThanOrEqual(3);
   expect(regles.bouton).toBe('rgb(255, 255, 255)');
 });
 

@@ -153,7 +153,7 @@ function TesMoments({ m, carte }) {
   return html`${groupes.length > 1 && html`<${Segmente} etiquette="Groupe" options=${groupes.map((x) => ({ valeur: x.cle, libelle: NOMS_GROUPES[x.cle] || lib(x.cle) }))}
       valeur=${g.cle} surChoix=${(v) => v && setChoix(v)} classe="large" sansVide=${true} />`}
     ${lignes.length > 0
-      ? html`<ul class="liste carte carte-groupe classements">${lignes.map(([cle, nom]) => html`<li class="ligne-classement">
+      ? html`<ul class="liste carte groupe classements">${lignes.map(([cle, nom]) => html`<li class="ligne-classement">
         <span class="nom-classement">${nom}</span><span>${g[cle].elements.map((x) => `${lib(x.id)} (${x.n} sur ${g[cle].n})`).join(' · ')}</span></li>`)}</ul>`
       : html`<p class="texte-secondaire">Rien n'est encore noté au moins 2 fois.</p>`}
     ${g.repere != null && html`<p class="phrase">Tu as remarqué que ça montait vers ${nombre(g.repere)} sur 10 (valeur du milieu).</p>`}
@@ -265,7 +265,7 @@ export function Analyse() {
 
       <section class="section-analyse">
         <h2 class="titre-section">Les plus fréquents</h2>
-        <ul class="liste carte carte-groupe classements">${Object.entries(NOMS_CLASSEMENT).map(([liste, nom]) => html`<li class="ligne-classement">
+        <ul class="liste carte groupe classements">${Object.entries(NOMS_CLASSEMENT).map(([liste, nom]) => html`<li class="ligne-classement">
           <span class="nom-classement">${nom}</span><span>${pourAffichage(phraseClassement(liste, cl[liste], carte, liste === 'emotionMoment' ? libRoue : undefined))}</span></li>`)}</ul>
       </section>
 

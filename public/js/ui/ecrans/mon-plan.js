@@ -48,12 +48,12 @@ export function MonPlan() {
       <h2 class="libelle-section">Si… alors…</h2>
       ${plan.siAlors.length === 0
         ? html`<p class="texte-secondaire">Ceux que tu ajoutes depuis un Après coup apparaissent ici.</p>`
-        : html`<ul class="liste carte carte-groupe">${plan.siAlors.map((x, i) => html`<li class="ligne-info">
+        : html`<ul class="liste carte groupe">${plan.siAlors.map((x, i) => html`<li class="ligne-info">
             <span>Si ${x.si || '…'}, alors ${x.alors || '…'}</span>
             <button type="button" class="effacer" aria-label=${`Retirer « si ${x.si || '…'} »`} onClick=${() => changer((p) => ({ ...p, siAlors: p.siAlors.filter((_, k) => k !== i) })).catch(() => {})}>${Icones.fermer()}</button>
           </li>`)}</ul>`}
     </section>
-    <div class="carte carte-groupe avec-carres">
+    <div class="carte groupe avec-carres">
       <a class="ligne-carte" href="#/refuges"><${IconeLigne} icone="musique" /><span class="ligne-libelle">Mes refuges</span>${Icones.chevron({ trait: 2 })}</a>
     </div>
   </main>`;

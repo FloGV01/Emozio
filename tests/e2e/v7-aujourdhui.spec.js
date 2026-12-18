@@ -9,6 +9,10 @@ import { canaux, contraste, jetons } from '../aides/couleurs.js';
 // mention).
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
+// Une couleur rgba() d'un jeton (« rgba(253, 254, 252, .84) ») telle que le navigateur la calcule (« rgba(253, 254, 252, 0.84) »).
+const rgba = (c) => { const [r, g, b, a] = c.match(/[\d.]+/g).map(Number); return a === undefined || a === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a})`; };
+// L'ombre des capsules (--ombre, « 0 10px 30px rgba(…) »), calculée.
+const ombre = (t) => `${rgba(t.ombre.match(/rgba?\([^)]*\)/)[0])} 0px 10px 30px 0px`;
 const repo = (page, f, arg) => page.evaluate(f, arg);
 const THEMES = [['light', clair], ['dark', sombre]];
 
@@ -45,7 +49,8 @@ const carteDe = (page, nom) => page.locator('.carte-champ', { has: groupe(page, 
 // v8 (8/9, Q27) : avec les zones sûres de l'iPhone (390 × 844, 47 px en haut et 34 en bas, spec §12.7), au lieu de 390 × 797
 // sans elles : 34 px de moins pour le soir. v11 (2/11, spec §13) : le soir ne tient plus sans défiler (la roue du Sommeil,
 // puis celles de Contact et Sport, et les gratitudes) ; il se défile jusqu'à sa dernière carte, au-dessus de la bande.
-test('le soir avec les zones sûres de l\'iPhone, en clair et en sombre : six rubriques (à plat depuis la v12.1), la bande collée aux onglets, la dernière rubrique au-dessus de la bande, la page défilée', async ({ page }) => {
+// v13 (spec §3.4, tâche 2) : la bande devient la rangée d'actions, 52 de haut et 10 au-dessus de la capsule des onglets.
+test('le soir avec les zones sûres de l\'iPhone, en clair et en sombre : six rubriques (à plat depuis la v12.1), la rangée d\'actions 10 au-dessus des onglets (v13), la dernière rubrique au-dessus d\'elle, la page défilée', async ({ page }) => {
   await simulerZonesSures(page);
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
@@ -56,13 +61,13 @@ test('le soir avec les zones sûres de l\'iPhone, en clair et en sombre : six ru
     await toucher(page, 'Sport / mouvement', 'Non');
     await toucher(page, 'Traitement pris', 'Oui');
     await expect.poll(async () => (await entreeDuJour(page))?.traitementPris).toBe('traitementPris:oui');
-    // Le titre sous l'encoche, la bande collée aux onglets, sans débord de côté.
+    // Le titre sous l'encoche, la rangée d'actions 10 au-dessus des onglets (collée jusqu'à la v12.1), sans débord de côté.
     await page.evaluate(() => window.scrollTo(0, 0));
     const [titre, bande, onglets] = await Promise.all([boite(page, 'h1'), boite(page, '.actions-flottantes'),
       page.getByRole('navigation', { name: 'Navigation principale' }).boundingBox()]);
     expect(titre.y).toBeGreaterThanOrEqual(47);
-    expect(Math.abs(bande.y + bande.height - onglets.y)).toBeLessThanOrEqual(0.5);
-    expect(Math.round(bande.height)).toBe(64);
+    expect(Math.round(onglets.y - (bande.y + bande.height))).toBe(10);
+    expect(Math.round(bande.height)).toBe(52);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // La page défilée : les cartes des points positifs et des gratitudes (v11, la dernière) et « J'ai fini pour ce soir »
     // au-dessus de la bande.
@@ -166,8 +171,10 @@ test('P3 · « J\'ai fini pour ce soir » s\'atteint en défilant, au-dessus de 
 });
 
 // v12.1 (spec §2 point 2) : la ligne du résumé n'existe plus. À 21 h, rien sous le titre ; après minuit, « Encore jeudi
-// jusqu'à 4 h. » y prend une ligne à lui, seul, dans le bandeau, sous le grand titre (la première rubrique descend d'autant).
-test('après minuit, « Encore jeudi jusqu\'à 4 h. » seul sous le titre, dans le bandeau ; à 21 h, rien : le soir s\'atteint en défilant avec les zones sûres de l\'iPhone', async ({ page }) => {
+// jusqu'à 4 h. » y prend une ligne à lui, seul, dans l'en-tête, sous le grand titre (la première rubrique descend d'autant).
+// v13 : l'en-tête n'est plus un bandeau ; la ligne reste au-dessus de sa marge intérieure du bas (8 ; 18 dans le bandeau, la
+// ligne en gardait 10).
+test('après minuit, « Encore jeudi jusqu\'à 4 h. » seul sous le titre, dans l\'en-tête ; à 21 h, rien : le soir s\'atteint en défilant avec les zones sûres de l\'iPhone', async ({ page }) => {
   await simulerZonesSures(page);
   const hautPremiereCarte = () => page.locator('.carte-champ').first().evaluate((c) => c.getBoundingClientRect().top);
   await toucher(page, 'Lieu', 'Bureau');
@@ -180,7 +187,7 @@ test('après minuit, « Encore jeudi jusqu\'à 4 h. » seul sous le titre, dans 
   await expect(veille).toHaveText('Encore jeudi jusqu\'à 4 h.');
   const [v, titre, bandeau] = await Promise.all([veille.boundingBox(), boite(page, '.grand-titre'), boite(page, '.entete-jour')]);
   expect(v.y, 'sous le grand titre').toBeGreaterThanOrEqual(titre.y + titre.height - 0.5);
-  expect(v.y + v.height, 'dans le bandeau').toBeLessThanOrEqual(bandeau.y + bandeau.height - 10);
+  expect(v.y + v.height, 'dans l\'en-tête').toBeLessThanOrEqual(bandeau.y + bandeau.height - 8);
   // Une ligne de 15 px (et ses 4 au-dessus), pas plus.
   expect(await hautPremiereCarte() - aVingtEtUneHeures).toBeCloseTo(v.height + 4, 0);
   for (const schema of ['light', 'dark']) {
@@ -258,7 +265,7 @@ test('bandeau « Nouvelle version prête » : « J\'ai fini pour ce soir », la 
 // ---------- Grand texte ----------
 
 test('grand texte (17 à 28 px, 390 et 375) : rien ne sort des cartes, choix faits compris ; les titres des demi-cartes ont un interligne à leur taille, puis Contact et Sport passent l\'un sous l\'autre', async ({ page }) => {
-  // Les choix les plus larges, faits : leur coche compte.
+  // Les choix les plus larges, faits (leur coche comptait jusqu'à la v12.1 ; v13 : plus de coche, leur graisse compte).
   await toucher(page, 'Lieu', 'Congé / repos');
   await toucher(page, 'Sommeil', 'Moyen');
   await toucher(page, 'Contact humain', 'Non');
@@ -309,7 +316,8 @@ test('grand texte (17 à 28 px, 390 et 375) : rien ne sort des cartes, choix fai
 // ---------- En-tête ----------
 
 // v12 (4/9, spec §5.4) : l'en-tête façon App Store. Le sur-titre en capitales, 13/600 en --text-2, avec son chevron bas (v12.1 :
-// dans sa capsule --bg) ; le grand titre, 40/47 en 700 (v12.1 ; 34/41 en v12) ; le titre entier ouvre le sélecteur de date ; ‹ › dans des ronds neutres de 36, des cibles de
+// dans sa capsule --bg) ; le grand titre, 40/42 en 700 (v13, spec §2.1 i, tâche 4 : interligne de 1,05 de la taille ; 40/47 en
+// v12.1 ; 34/41 en v12) ; le titre entier ouvre le sélecteur de date ; ‹ › dans des ronds neutres de 36, des cibles de
 // 44 ; › en --desactive sur aujourd'hui. Le nom accessible ne change pas.
 test('en-tête façon App Store : le sur-titre « JEUDI 15 OCTOBRE ⌄ » en 13/600, le grand titre « Aujourd\'hui » en 40/700 (v12.1), ‹ › dans des ronds neutres, › grisé sur aujourd\'hui ; un autre jour, « Mercredi 14 » sous « OCTOBRE »', async ({ page }) => {
   const mesure = () => page.locator('.entete-jour').evaluate((e) => {
@@ -339,7 +347,8 @@ test('en-tête façon App Store : le sur-titre « JEUDI 15 OCTOBRE ⌄ » en 13/
     await expect(titre).toHaveAccessibleName('Aujourd\'hui, Jeudi 15 octobre');
     expect(await titreVu(page)).toBe('Aujourd\'hui Jeudi 15 octobre');
     const m = await mesure();
-    expect(m.grand, schema).toEqual(['Aujourd\'hui, ', 39.95, 47, '700', rgb(t.text)]);
+    // Interligne : 42 depuis la v13 (spec §2.1 i, tâche 4 : 1,05 × 40, la typographie resserrée de la maquette) ; 47 en v12.1.
+    expect(m.grand, schema).toEqual(['Aujourd\'hui, ', 39.95, 42, '700', rgb(t.text)]);
     expect(m.sur, schema).toEqual(['Jeudi 15 octobre', 13, '600', 'uppercase', rgb(t['text-2'])]);
     expect(contraste(m.sur[4], rgb(t.bg)), schema).toBeGreaterThanOrEqual(4.5);
     expect(m.surAuDessus, 'le sur-titre au-dessus du grand titre').toBe(true);
@@ -547,8 +556,11 @@ test('replis en liste groupée 2b : une carte, des rangées de 58 au moins, une 
 
 // ---------- Bande du bas (P5) ----------
 
-// v12 (4/9, spec §5.4) : la bande sur --barre, un filet en haut ; « Émotion » est le seul aplat d'accent, « Moment difficile »
-// et « + Épisode » sont neutres (la carte et le contour) ; chacun son icône, sans carré, et le même corps de texte.
+// v12 (4/9, spec §5.4) : « Émotion » est le seul aplat d'accent, « Moment difficile » et « + Épisode » sont neutres ; chacun
+// son icône, sans carré, et le même corps de texte.
+// v13 (spec §3.4, tâche 2) : plus de bande sur --barre avec son filet ; chaque bouton est une capsule de 52 (48 jusqu'à la
+// v12.1) qui porte son ombre : les neutres en verre épais (--verre-epais, le contour de verre de 0,5 ; la carte et le contour
+// --contour jusqu'à la v12.1), « Émotion » à l'accent, avec son anneau.
 test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre Émotion du moment ; « Moment difficile » sur deux lignes et « + Épisode » neutres, au contour ; le même corps de texte pour les trois', async ({ page }) => {
   for (const [schema, t] of THEMES) {
     await page.emulateMedia({ colorScheme: schema });
@@ -556,7 +568,7 @@ test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre 
     const bande = page.locator('.actions-flottantes');
     await expect(bande.getByRole('link')).toHaveCount(3);
     const fondBande = await bande.evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).boxShadow]);
-    expect(fondBande, schema).toEqual([rgb(t.barre), `${rgb(t.line)} 0px 0.5px 0px 0px inset`]);
+    expect(fondBande, schema).toEqual(['rgba(0, 0, 0, 0)', 'none']);
     const m = await bande.evaluate((b) => [...b.children].map((a) => {
       const r = a.getBoundingClientRect();
       const icone = a.querySelector(':scope > svg');
@@ -572,7 +584,7 @@ test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre 
     const [difficile, emotion, episode] = m;
     expect(m.map((x) => x.nom)).toEqual(['Moment difficile', 'Émotion du moment', 'Épisode']);
     for (const x of m) {
-      expect(x.hauteur).toBe(48);
+      expect(x.hauteur).toBe(52);
       expect([x.taille, x.graisse], `${x.nom} : le même corps de texte`).toEqual([15, '600']);
       expect(x.carre, `${x.nom} : plus de carré`).toBe(0);
       expect(x.icone && x.icone[1], `${schema} · ${x.nom} : l'icône à la couleur du texte`).toBe(x.texte);
@@ -583,9 +595,11 @@ test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre 
     expect(difficile.largeur).toBeGreaterThanOrEqual(112);
     expect(difficile.largeur).toBeLessThanOrEqual(114);
     expect(difficile.lignes, 'Moment difficile sur deux lignes').toBe(2);
-    expect([emotion.fond, emotion.texte, emotion.contour], `${schema} · Émotion, seul aplat d'accent`).toEqual([rgb(t.accent), rgb(t['sur-accent']), 'none']);
+    // v13 : l'aplat porte l'anneau de 2 px (--anneau-choix : sapin en clair, transparent en sombre).
+    const anneau = `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+    expect([emotion.fond, emotion.texte, emotion.contour], `${schema} · Émotion, seul aplat d'accent`).toEqual([rgb(t.accent), rgb(t['sur-accent']), `${anneau}, ${ombre(t)}`]);
     for (const x of [difficile, episode]) {
-      expect([x.fond, x.texte, x.contour], `${schema} · ${x.nom}, neutre`).toEqual([rgb(t.surface), rgb(t.text), `${rgb(t.contour)} 0px 0px 0px 1px inset`]);
+      expect([x.fond, x.texte, x.contour], `${schema} · ${x.nom}, neutre`).toEqual([rgba(t['verre-epais']), rgb(t.text), `${rgba(t['verre-bord'])} 0px 0px 0px 0.5px inset, ${ombre(t)}`]);
     }
   }
   await page.getByRole('link', { name: 'Émotion du moment' }).click();
@@ -596,7 +610,7 @@ test('bande du bas : « Émotion », le plus large, seul aplat d\'accent, ouvre 
   await expect(page.getByRole('link', { name: 'Émotion du moment' })).toHaveCount(0);
   await expect(page.locator('.actions-flottantes > *')).toHaveCount(2);
   expect(await page.locator('.actions-flottantes > *').evaluateAll((els) => els.map((a) => getComputedStyle(a).backgroundColor)))
-    .toEqual([rgb(sombre.surface), rgb(sombre.surface)]);
+    .toEqual([rgba(sombre['verre-epais']), rgba(sombre['verre-epais'])]);
 });
 
 // ---------- Changer de jour en glissant (B4) ----------

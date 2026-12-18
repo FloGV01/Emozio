@@ -37,6 +37,13 @@ const consigne = (v) => v.locator('.lecteur-consigne');
 const reste = (v) => v.locator('.lecteur-reste');
 const motSouffle = (v) => v.locator('.mot-souffle');
 const disque = (v) => v.locator('.disque-souffle');
+// v13 (tâche 3) : un toucher au doigt enfonce le bouton (ui/appui.js : 0,955, puis 450 ms pour revenir). Sa boîte se lit une
+// fois revenu, sans data-appui ni transition en cours : lue juste après le toucher, elle était plus étroite de 1,2 à 1,8 px.
+const boitePosee = async (loc) => {
+  await expect(loc).not.toHaveAttribute('data-appui');
+  await loc.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished.catch(() => {}))));
+  return loc.boundingBox();
+};
 // La part de l'anneau remplie, de 0 à 1.
 const anneau = (v) => v.locator('.anneau-plein').evaluate((c) => 1 - Number(c.getAttribute('stroke-dashoffset')) / Number(c.getAttribute('stroke-dasharray')));
 // L'écran de fin : « Fin de l'exercice. » seul, ni anneau ni temps (rien ne dit ce qui a été fait ou non).
@@ -224,12 +231,12 @@ test('en pause, « Reprendre » est à la place exacte de « Pause » (étape si
       await bouton(v, 'Commencer').click();
       await page.clock.runFor(avance);
       await expect(disque(v)).toHaveCount(rythmee ? 1 : 0);
-      const p = await bouton(v, 'Pause').boundingBox();
+      const p = await boitePosee(bouton(v, 'Pause'));
       const [x, y] = [p.x + p.width / 2, p.y + p.height / 2];
       await page.touchscreen.tap(x, y);
       await expect(bouton(v, 'Reprendre')).toBeVisible();
       await expect(reste(v)).toHaveText(/^En pause · il reste/);
-      const r = await bouton(v, 'Reprendre').boundingBox();
+      const r = await boitePosee(bouton(v, 'Reprendre'));
       for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(r[k] - p[k]), `${cas} : ${k}`).toBeLessThanOrEqual(1);
       // Les réglages sont sous l'écran de lecture, sous le pli : on les atteint en défilant.
       const pied = await v.locator('.parcours-pied').boundingBox();
@@ -239,7 +246,7 @@ test('en pause, « Reprendre » est à la place exacte de « Pause » (étape si
       await page.touchscreen.tap(x, y);
       await expect(bouton(v, 'Pause')).toBeVisible();
       await expect(reste(v)).toHaveText(/^il reste/);
-      expect(Math.abs((await bouton(v, 'Pause').boundingBox()).y - p.y), cas).toBeLessThanOrEqual(1);
+      expect(Math.abs((await boitePosee(bouton(v, 'Pause'))).y - p.y), cas).toBeLessThanOrEqual(1);
       // En pause encore, les réglages se règlent en défilant, puis « Reprendre ».
       await bouton(v, 'Pause').click();
       const son = reglages.getByRole('combobox', { name: 'Son', exact: true });

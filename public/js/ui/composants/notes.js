@@ -97,7 +97,7 @@ export function NotesEnVrac() {
   return html`<div class="notes-en-vrac">
     <${AjoutNote} />
     ${notes && notes.length === 0 && html`<p class="vide">${SANS_NOTE}</p>`}
-    ${notes && notes.length > 0 && html`<ul class="liste carte carte-groupe" aria-label="Notes">
+    ${notes && notes.length > 0 && html`<ul class="liste carte groupe" aria-label="Notes">
       ${notes.map((n) => html`<${LigneNote} key=${n.id} note=${n} />`)}</ul>`}
   </div>`;
 }

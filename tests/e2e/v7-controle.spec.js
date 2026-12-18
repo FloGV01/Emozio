@@ -5,7 +5,9 @@ import { canaux, contraste, jetons, FAMILLES_ROUE, ZONES_ROUE, ROLES } from '../
 import { vueMoment, toucherMot, noter, continuer, terminer } from '../aides/emotion.js';
 import { installerParole, cacher, montrer } from '../aides/lecteur.js';
 import { stabiliser, contrastesFaibles, ciblesPetites, motsInterdits, ecouterMouvements, mouvements, verserControle as verser, rondsAccent, accentHorsDeSaPlace,
-  liensSurSurface2, couleursDeFamille } from '../aides/controle.js';
+  liensSurSurface2, couleursDeFamille, contrastesSurVerre } from '../aides/controle.js';
+import { trouverInterdits } from '../aides/mots-interdits.js';
+import { ROUTES, lireRoute } from '../../public/js/routeur.js';
 
 // v7 (9/9) · Contrôle global (plan v6.2, tâches 6 et 7) : on parcourt les écrans principaux, avec des données inventées,
 // en clair et en sombre.
@@ -15,7 +17,8 @@ import { stabiliser, contrastesFaibles, ciblesPetites, motsInterdits, ecouterMou
 //   (WCAG l'exempte) et la page A4 dessinée (canvas, lisible imprimée, B3) n'entrent pas dans la mesure.
 // - Débordement : à 390 px, au texte par défaut et en grand texte (23 px), la page ne défile pas de côté et aucun
 //   élément visible ne sort de l'écran.
-// - Pas de tirets (2b) : aucun filet ni cadre en pointillés sur ces écrans ; tout choix fait a sa coche.
+// - Pas de tirets (2b) : aucun filet ni cadre en pointillés sur ces écrans ; tout choix fait se lit sans la couleur seule
+//   (v13 : sa coche sur les écrans de l'émotion ; ailleurs, sa graisse et son aplat ou son anneau détachés à 3:1).
 // - Réglages et Le soir en listes groupées 2b, carrés d'icônes ; l'Historique et ses puces 2b.
 // v8 (9/9) : le parcours passe aussi par les écrans de la v8 : le détail du Sport dans sa carte (v11 : la Durée sur sa
 // roue, toujours visible), la carte de l'Émotion (une zone, toute la carte, un sens montré), le Programme, le lecteur
@@ -61,7 +64,7 @@ const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
 // de texte qui dépasse de sa boîte jusque hors de l'écran. N'est pas compté ce qui est dans une zone qui défile de côté,
 // ou coupé exprès par une ellipse (un résumé sur une ligne) ; un parent qui masque seulement son débordement ne suffit
 // pas : ce qu'il coupe serait perdu. `dans` (v11) : ces éléments seuls et ce qu'ils contiennent, sans la largeur de la page,
-// qu'un voisin peut élargir.
+// qu'un voisin peut élargir. v13 (tâche 2) : les capsules flottantes du bas (.bas-flottant) sont hors de main, elles aussi.
 const debordements = (page, dans = null) => page.evaluate((sel) => {
   const fautes = [];
   const dedans = (r) => r.left >= -0.5 && r.right <= innerWidth + 0.5;
@@ -77,7 +80,7 @@ const debordements = (page, dans = null) => page.evaluate((sel) => {
   if (!sel && document.documentElement.scrollWidth > innerWidth + 0.5) fautes.push(`page : ${document.documentElement.scrollWidth} px de large`);
   const plage = document.createRange();
   const elements = sel ? [...document.querySelectorAll(sel)].flatMap((e) => [e, ...e.querySelectorAll('*')])
-    : document.querySelectorAll('main *, .parcours *, .moment-plein *, .bandeau *, .voile *, .feuille *');
+    : document.querySelectorAll('main *, .bas-flottant *, .parcours *, .moment-plein *, .bandeau *, .voile *, .feuille *');
   for (const el of elements) {
     if (el.closest('.visuellement-cache') || getComputedStyle(el).visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();
@@ -101,7 +104,11 @@ const tirets = (page) => page.evaluate(() => [...document.querySelectorAll('body
   return ['Top', 'Right', 'Bottom', 'Left'].some((c) => ['dashed', 'dotted'].includes(s[`border${c}Style`]) && parseFloat(s[`border${c}Width`]) > 0);
 }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}`));
 
-// Les choix faits visibles sans leur coche (jamais la couleur seule). Une question cochée a sa propre case ; le mot choisi
+// Les choix faits visibles qui ne se lisent qu'à la couleur (jamais la couleur seule). v13 (spec 2026-12-14, §2.1 b) : plus de
+// coche hors des écrans de l'émotion ; un choix fait y a une graisse de 600 au moins et se détache de son fond (le premier
+// ancêtre opaque) à 3:1 au moins, par son aplat (le citron en sombre, 9,76:1 sur la carte) ou par son anneau intérieur de 2 px
+// au moins (--anneau-choix, sapin en clair, où le citron n'a que 1,16:1 sur la carte). Sur les écrans de l'émotion, gelés à la
+// v12.1, la coche reste exigée. Une question cochée a sa propre case ; le mot choisi
 // de la carte des émotions (v9) a sa taille : la double capsule de 156 jusqu'à la v12 ; depuis la v12.1, un disque de 156,
 // le plus gros de la carte, au lieu d'un disque de 96 (visuel §2.4 ; spec v12.1 §2 point 3). Ce contrôle ne voit que les
 // choix faits (aria-pressed="true"), et le parcours ne fait jamais glisser la carte : il voit le mot choisi au repos, la
@@ -111,8 +118,9 @@ const tirets = (page) => page.evaluate(() => [...document.querySelectorAll('body
 // sur son gris clair en clair depuis la v11, couleur du texte dans Réglages). Relecture de la tâche 8 : cet anneau ne vaut coche que s'il se voit, un contour plein
 // d'au moins 2 px, à 2 px au moins du disque, à 3:1 au moins sur son fond (le premier ancêtre opaque, comme plus haut).
 // L'épingle allumée (v10) a sa forme aussi : son dessin se remplit ; sa couleur est mesurée par `epinglesFaibles`. La valeur
-// notée d'une roue (v11) aussi : sa place au milieu de la bande (à 1 px près), sur la fenêtre (v12 : un aplat d'accent,
-// .notee) et sa graisse de 600 au moins (700 jusqu'à la v11).
+// notée d'une roue (v11) aussi : sa place au milieu de la bande (à 1 px près), sa graisse de 600 au moins (700 jusqu'à la
+// v11) et son aplat, son ::before (v13, relecture finale ; la fenêtre du milieu avant), à 3:1 au moins sur la piste, par sa
+// couleur ou par son anneau, comme tout autre choix fait.
 const sansCoche = (page) => page.evaluate(() => {
   const rgba = (c) => {
     const m = /rgba?\(([^)]+)\)/.exec(c || '');
@@ -138,6 +146,14 @@ const sansCoche = (page) => page.evaluate(() => {
     const f = fond(b.parentElement);
     return ratio([0, 1, 2].map((i) => c[3] * c[i] + (1 - c[3]) * f[i]), f) >= 3;
   };
+  // Un choix fait se détache de ce qui l'entoure : son aplat à 3:1 au moins, sinon son anneau intérieur de 2 px au moins, à 3:1.
+  const aplatVu = (s, autour) => {
+    const aplat = rgba(s.backgroundColor);
+    if (aplat && aplat[3] >= 0.99 && ratio(aplat, autour) >= 3) return true;
+    const m = /(rgba?\([^)]+\)) 0px 0px 0px ([\d.]+)px inset/.exec(s.boxShadow);
+    const c = m && rgba(m[1]);
+    return Boolean(c && c[3] >= 0.99 && parseFloat(m[2]) >= 2 && ratio(c, autour) >= 3);
+  };
   return [...document.querySelectorAll('[aria-pressed="true"]')].filter((b) => {
     if (b.getBoundingClientRect().width < 1 || b.closest('.visuellement-cache') || b.classList.contains('question-case')) return false;
     if (b.classList.contains('bulle-mot')) {
@@ -149,10 +165,15 @@ const sansCoche = (page) => page.evaluate(() => {
     if (b.classList.contains('epingle') && getComputedStyle(b.querySelector('svg')).fill !== 'none') return false;
     if (b.classList.contains('roue-valeur')) {
       const [d, r] = [b.closest('.roue-defile').getBoundingClientRect(), b.getBoundingClientRect()];
-      if (Math.abs(r.left + r.width / 2 - (d.left + d.width / 2)) <= 1 && b.closest('.roue-choix.notee') && Number(getComputedStyle(b).fontWeight) >= 600) return false;
+      return !(Math.abs(r.left + r.width / 2 - (d.left + d.width / 2)) <= 1 && Number(getComputedStyle(b).fontWeight) >= 600 && aplatVu(getComputedStyle(b, '::before'), fond(b)));
     }
-    const svg = b.querySelector(':scope > .coche svg');
-    return !svg || svg.getBoundingClientRect().width < 10;
+    if (b.closest('.moment-plein')) {
+      const svg = b.querySelector(':scope > .coche svg');
+      return !svg || svg.getBoundingClientRect().width < 10;
+    }
+    const s = getComputedStyle(b);
+    if (Number(s.fontWeight) < 600) return true;
+    return !aplatVu(s, fond(b.parentElement));
   }).map((b) => b.textContent.trim().slice(0, 30));
 });
 
@@ -482,7 +503,7 @@ const ECRANS = (ids) => [
   ['Vue soignants', (p) => aller(p, '#/soignants'), 'canvas.apercu-page'],
   ['Réglages', (p) => aller(p, '#/reglages'), '.reglages .a-propos'],
   ['Réglages › Le soir', (p) => aller(p, '#/reglages/journee'), '.ma-journee .avec-carres'],
-  ['Réglages › Listes', (p) => aller(p, '#/reglages/listes'), '.listes .carte-groupe'],
+  ['Réglages › Listes', (p) => aller(p, '#/reglages/listes'), '.listes .groupe'],
   ['Réglages › Émotions', (p) => aller(p, '#/reglages/emotions'), '.reglages-emotions .bouton-definition'],
   // v8 (9/9) : le sens corrigé d'Irrité, ouvert dans son champ, et « Revenir au texte d'Emozio ».
   ['Réglages › Émotions, un sens corrigé', (p) => p.getByRole('button', { name: /^Irrité/ }).click(), '.reglages-emotions .champ-definition + .revenir-carnet'],
@@ -567,6 +588,10 @@ const pilulesDefaites = (page) => page.evaluate((sel) => {
     const rayons = coins(getComputedStyle(e));
     if (rayons.some((r) => r !== '999px')) fautes.add(`${nom} : ${[...new Set(rayons)].join(' ')}`);
     if (e.matches('.roue-choix') && coins(getComputedStyle(e, '::before')).some((r) => r !== '999px')) fautes.add(`${nom}::before`);
+    // L'aplat de la valeur notée d'une roue (v13, relecture finale : il est à elle, la fenêtre reste neutre).
+    for (const v of e.matches('.roue-choix') ? e.querySelectorAll('.roue-valeur[aria-pressed="true"]') : []) {
+      if (coins(getComputedStyle(v, '::before')).some((r) => r !== '999px')) fautes.add(`${nom} › .roue-valeur::before`);
+    }
   }
   return [...fautes];
 }, PILULES_PLANCHE);
@@ -577,7 +602,7 @@ const pilulesDefaites = (page) => page.evaluate((sel) => {
 // v12.0.1 : les couleurs des familles aussi restent à leur place (ECRANS_FAMILLES). v12.1 : les pilules de la planche, au
 // rayon 999 (PILULES_PLANCHE).
 for (const schema of ['light', 'dark']) {
-  test(`contraste ${schema === 'light' ? 'en clair' : 'en sombre'} : tout texte visible des écrans principaux a au moins 4,5:1 sur son fond ; ni tirets, ni choix fait sans coche ; l'accent à sa place ; les couleurs des familles dans l'Analyse et Réglages › Émotions seulement ; les pilules de la planche au rayon 999`, async ({ page }) => {
+  test(`contraste ${schema === 'light' ? 'en clair' : 'en sombre'} : tout texte visible des écrans principaux a au moins 4,5:1 sur son fond ; ni tirets, ni choix fait lu à la couleur seule ; l'accent à sa place ; les couleurs des familles dans l'Analyse et Réglages › Émotions seulement ; les pilules de la planche au rayon 999`, async ({ page }) => {
     test.setTimeout(240000);
     const t = schema === 'light' ? clair : sombre;
     const accents = [rgb(t.accent), rgb(t['accent-texte'])];
@@ -592,7 +617,7 @@ for (const schema of ['light', 'dark']) {
         ...await contrastesFaibles(page, nom.startsWith('Confirmation') ? '.boite-confirmation' : 'body'),
         ...await epinglesFaibles(page),
         ...(await tirets(page)).map((x) => `tirets : ${x}`),
-        ...(await sansCoche(page)).map((x) => `choix fait sans coche : ${x}`),
+        ...(await sansCoche(page)).map((x) => `choix fait lu à la couleur seule : ${x}`),
         ...(await rondsAccent(page, accents)).map((x) => `rond à l'accent : ${x}`),
         ...(await accentHorsDeSaPlace(page, accents)).map((x) => `accent hors de sa place : ${x}`),
         ...(schema === 'light' ? await liensSurSurface2(page, rgb(t['accent-texte']), rgb(t['surface-2'])) : []),
@@ -710,30 +735,49 @@ test('Réglages › Le soir : cibles de 44 pt, les interrupteurs et leurs flèch
   expect(abimees.filter((x) => x.startsWith('button.fleche')).length).toBeGreaterThan(0);
 });
 
-// Le contrôle lui-même, dans le même ordre que `parcourir` : trois mouvements de 50 ms, finis quand il regarde.
-test('le contrôle du mouvement voit ce qui a déjà fini de bouger : une animation CSS, une transition, une animation lancée par le code', async ({ page }) => {
+// Le contrôle lui-même, dans le même ordre que `parcourir` : des mouvements de 50 ms, finis quand il regarde. v13 (tâche 5) : le
+// fondu court de la feuille en mouvement réduit (l'opacité seule, 200 ms au plus, lancé par le code : jouerFondu) est admis, et
+// noté à part ; l'animation du code vue jusqu'ici (essai-c) glisse donc, au lieu de fondre. Une opacité plus longue (essai-e), ou
+// en CSS (essai-a, essai-b), reste un mouvement.
+test('le contrôle du mouvement voit ce qui a déjà fini de bouger : une animation CSS, une transition, une animation lancée par le code ; il admet le fondu court de la feuille (l\'opacité seule, 200 ms au plus), en cours ou fini', async ({ page }) => {
   await ecouterMouvements(page);
   await page.reload();
   await appPrete(page);
   await stabiliser(page);
   await mouvements(page); // Ce qu'a lancé l'ouverture de l'app.
+  await page.evaluate(() => { window.__fondus.splice(0); });
+  const essais = async () => (await mouvements(page)).filter((x) => x.includes('essai-'));
+  const creer = (classes) => page.evaluate((cl) => cl.map((classe) => {
+    const el = document.createElement('div');
+    el.className = classe;
+    document.body.append(el);
+    return classe;
+  }), classes);
+  // En cours : le fondu court (essai-d) n'est pas un mouvement ; une opacité de 300 ms (essai-e) en est un.
+  await creer(['essai-d', 'essai-e']);
+  await page.evaluate(() => {
+    document.querySelector('.essai-d').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 50, easing: 'ease-out', fill: 'forwards' });
+    document.querySelector('.essai-e').animate([{ opacity: 0 }, { opacity: 1 }], 300);
+  });
+  const enCours = await essais();
+  expect(enCours.filter((x) => x.includes('essai-d')), 'le fondu court, en cours').toEqual([]);
+  expect(enCours.filter((x) => x.includes('essai-e')).length, 'l\'opacité de 300 ms, en cours').toBeGreaterThan(0);
+  await stabiliser(page);
+  expect(await essais(), 'le fondu court, fini').toEqual([]);
+  expect(await page.evaluate(() => window.__fondus.filter((x) => x.includes('essai-'))), 'le fondu admis, noté à part').toEqual(['fondu de essai-d en 50 ms']);
+  // Finis quand il regarde : une animation CSS, une transition, une animation du code qui glisse.
+  await creer(['essai-a', 'essai-b', 'essai-c']);
   await page.evaluate(() => {
     document.styleSheets[0].insertRule('@keyframes essai-mouvement { from { opacity: 0.5; } }');
-    const [a, b, c] = ['essai-a', 'essai-b', 'essai-c'].map((classe) => {
-      const el = document.createElement('div');
-      el.className = classe;
-      document.body.append(el);
-      return el;
-    });
+    const [a, b, c] = ['.essai-a', '.essai-b', '.essai-c'].map((x) => document.querySelector(x));
     a.style.animation = 'essai-mouvement 50ms';
     b.style.transition = 'opacity 50ms';
     void getComputedStyle(b).opacity; // Le départ de la transition : sans ce calcul, le navigateur ne voit aucun changement.
     b.style.opacity = '0.5';
-    c.animate([{ opacity: 0.5 }, { opacity: 1 }], 50);
+    c.animate([{ transform: 'translateY(4px)' }, { transform: 'none' }], 50);
   });
   await stabiliser(page);
-  const essais = async () => (await mouvements(page)).filter((x) => x.includes('essai-'));
-  expect(await page.locator('.essai-a, .essai-b, .essai-c').evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), 'tout est fini').toBe(0);
+  expect(await page.locator('.essai-a, .essai-b, .essai-c, .essai-e').evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), 'tout est fini').toBe(0);
   expect((await essais()).sort()).toEqual(['animate() de essai-c', 'animationstart essai-mouvement de essai-a', 'transitionrun opacity de essai-b']);
   expect(await essais(), 'la liste se vide à chaque contrôle').toEqual([]);
 });
@@ -776,6 +820,267 @@ for (const schema of ['light', 'dark']) {
     expect(debordants, 'les écrans hérités, et la taille où ils commencent à déborder').toEqual(HERITES);
   });
 }
+
+// v13 (plan, tâche 4) : les listes groupées et la typographie resserrée, au contrôle global. Les écrans de listes (Réglages et ses
+// écrans, Soins, Bien-être, Programme, l'Analyse, l'Historique, Mon plan), en clair et en sombre, à 390 et à 375 px, du texte par
+// défaut (17 px) au très grand texte (23, 33, 40, 47 et 53 px) : rien ne sort de l'écran de côté (debord), tout texte garde 4,5:1
+// sur son fond (contraste), et chaque cible reçoit un doigt de 44 pt (cible). Les défauts hérités, relevés avec ce même test sur le
+// code d'avant la tâche (c7bfe0a), sont dans LISTES_HERITES : pour chaque écran, la taille où chaque sorte de défaut commence. La
+// liste est exacte, en clair comme en sombre : un défaut nouveau, ou qui commence plus tôt, échoue ; un défaut hérité qui commence
+// plus tard, ou plus du tout, doit y être mis à jour. Les débordements à 390 sont ceux de HERITES, plus haut.
+const LISTES = ['Analyse', 'Historique', 'Bien-être', 'Programme', 'Soins, Rendez-vous', 'Soins, Notes', 'Soins, Traitement', 'Réglages',
+  'Réglages › Le soir', 'Réglages › Listes', 'Réglages › Émotions', 'Réglages › une liste', 'Réglages › Rappels', 'Réglages › Moment difficile',
+  'Réglages › Me ressourcer', 'Mon plan'];
+// Relevé sur c7bfe0a, le même en clair et en sombre. Les débordements sont ceux de HERITES (à 375, l'Historique dès 47 px, ses
+// puces « nuit mal · … ») ; « Monter » des éléments d'une liste (Réglages › une liste), dès 23 px, a une cible de 44 sur 44 en
+// partie recouverte par sa voisine. La tâche en retire un : à 375, dès le texte par défaut, « Rechercher une mise à jour »
+// (Réglages, À propos), une cible de 44 posée à une fraction de pixel, perdait une ligne de pixels au profit de sa rangée ou de
+// la suivante ; les rangées d'une liste groupée ne prennent plus les touchers, seul leur contenu (composants.css).
+const LISTES_HERITES = {
+  390: { 'Historique': { debord: 53 }, 'Réglages': { debord: 53 }, 'Réglages › une liste': { cible: 23 }, 'Soins, Rendez-vous': { debord: 47 },
+    'Soins, Traitement': { debord: 40 } },
+  375: { 'Historique': { debord: 47 }, 'Réglages': { debord: 53 }, 'Réglages › une liste': { cible: 23 }, 'Soins, Rendez-vous': { debord: 47 },
+    'Soins, Traitement': { debord: 40 } },
+};
+for (const schema of ['light', 'dark']) {
+  for (const largeur of [390, 375]) {
+    test(`v13 · les écrans de listes à ${largeur} px ${schema === 'light' ? 'en clair' : 'en sombre'}, du texte par défaut à 53 px : rien ne déborde de côté, contraste de 4,5:1, cibles de 44 pt, hors défauts hérités`, async ({ page }) => {
+      test.setTimeout(600000);
+      await page.setViewportSize({ width: largeur, height: 844 });
+      const herites = LISTES_HERITES[largeur];
+      const vus = {};
+      const fautes = await parcourir(page, schema, async (nom) => {
+        const f = [];
+        for (const taille of [17, 23, 33, 40, 47, 53]) {
+          await page.evaluate((t) => { document.documentElement.style.fontSize = t === 17 ? '' : `${t}px`; window.scrollTo(0, 0); }, taille);
+          await stabiliser(page);
+          const sortes = { debord: await debordements(page), contraste: await contrastesFaibles(page), cible: await ciblesPetites(page) };
+          for (const [sorte, liste] of Object.entries(sortes)) {
+            if (!liste.length) continue;
+            vus[nom] = { [sorte]: taille, ...vus[nom] };
+            if (!(taille >= (herites[nom] || {})[sorte])) f.push(...liste.slice(0, 4).map((x) => `${taille} px : ${sorte} : ${x}`));
+          }
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.scrollTo(0, 0); });
+        return f;
+      }, (ids) => ECRANS(ids).filter(([nom]) => LISTES.includes(nom)));
+      expect(fautes).toEqual({});
+      expect(vus, 'les défauts hérités, et la taille où ils commencent').toEqual(herites);
+    });
+  }
+}
+
+// ---------- v13 (plan, tâche 5) : le contrôle global sur chaque écran routé ----------
+// ECRANS_V13 : chaque route de l'app (routeur.js) au moins une fois, la page défilée pour que la barre du haut passe en verre
+// (Aujourd'hui défilé avec la barre, un écran poussé et son « ‹ Retour », un onglet et son titre compact) ; et, en plus, les
+// états de la v13 : la feuille ouverte puis tenue à mi-tirage, un segment touché, un onglet touché dans sa capsule, et
+// « Augmenter le contraste ». Le contrôle passe en clair et en sombre, avec « Réduire les animations » allumé : rien ne bouge
+// (le fondu court de la feuille est admis, ecouterMouvements), aucun mot interdit, aucune violation de la CSP ; puis, du texte par
+// défaut (17 px) au très grand texte (23, 33, 40, 47 et 53 px), à 390 : rien ne sort de l'écran de côté (debord), tout texte
+// garde 4,5:1 sur son fond (contraste), chaque cible reçoit un doigt de 44 pt (cible), les capsules du bas comprises. Feuille
+// tenue à mi-tirage : la moitié de la feuille est sous le bas de l'écran, ses cibles ne se comptent qu'ouverte. Le texte sur le
+// verre, sur les aplats extrêmes, a son test à part, plus bas (sa capture passe outre la CSP).
+// Avant le doigt, une vraie image : l'écran d'avant (la feuille ouverte) remet le texte à sa taille par défaut, et la feuille
+// passe de 717 à 417 px de haut. Son observateur de taille (feuille.js, `suivre`) ne le voit qu'à l'image suivante ; posé avant,
+// le doigt la croyait grandie sous lui de -300 px, et la recalait au-dessus de sa place (209 - 300 = -91 px, l'élastique vers le
+// haut) : le test échouait 2 fois sur 3 (relecture de la tâche 5 ; sonde : 14 fois sur 20 sans attente ou avec `stabiliser`,
+// 0 sur 10 avec cette attente). `stabiliser` n'y suffit pas : son requestAnimationFrame est celui de l'horloge simulée
+// (page.clock.install), qui ne suit pas les images. Un ResizeObserver neuf, lui, rend la main à la vraie image suivante, après
+// celui de la feuille, créé avant lui. Sur l'iPhone, rien de tel : l'observateur passe avant que le doigt se pose.
+const tenirFeuille = (p) => p.locator('.feuille .poignee').evaluate(async (poignee) => {
+  const feuille = poignee.closest('.feuille');
+  await new Promise((ok) => { const ro = new ResizeObserver(() => { ro.disconnect(); ok(); }); ro.observe(feuille); });
+  const r = poignee.getBoundingClientRect();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  const dy = Math.round(feuille.offsetHeight / 2);
+  const ev = (type, cy) => poignee.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: cy, bubbles: true }));
+  ev('pointerdown', y);
+  for (let i = 1; i <= 4; i += 1) ev('pointermove', y + (dy * i) / 4);
+  window.__doigtFeuille = { x, y: y + dy };
+});
+const lacherFeuille = (p) => p.evaluate(() => {
+  const d = window.__doigtFeuille;
+  const poignee = document.querySelector('.feuille .poignee');
+  if (d && poignee) poignee.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: d.x, clientY: d.y, bubbles: true }));
+  window.__doigtFeuille = null;
+});
+const MI_TIRAGE = 'Mon plan en feuille, tenue à mi-tirage';
+const ECRANS_V13 = (ids) => [
+  ['Aujourd\'hui, défilé avec la barre', (p) => aller(p, '#/aujourdhui'), '.aujourdhui .evenements-jour'],
+  ['Un autre jour', (p) => aller(p, '#/jour/2026-10-14'), '.aujourdhui .roue-choix'],
+  ['Émotion du moment', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, '#/moment'); }, '.quatre-bulles .bulle-zone'],
+  ['Émotion du moment, un relevé rouvert', async (p) => {
+    await aller(p, '#/aujourdhui');
+    await p.locator('.liste-evenements a.releve').first().click();
+  }, '.ecran-faisais .supprimer-releve'],
+  ['Moment difficile', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, '#/moment-difficile'); }, '.plan-moment'],
+  ['Panique', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, '#/crise/panique'); }, '.lecteur-avant .reglages-lecteur'],
+  ['Mon plan', (p) => aller(p, '#/mon-plan'), '.mon-plan .champ-texte'],
+  ['Après coup, la liste', (p) => aller(p, '#/apres-coup'), 'main.apres-coup-liste .ligne-apres-coup'],
+  ['Après coup', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, `#/apres-coup/${ids.ep}`); }, '.parcours .parcours-corps'],
+  ['Épisode, étape 1', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, '#/episode/nouveau'); }, '.titre-question'],
+  ['Épisode rouvert', async (p) => { await aller(p, '#/aujourdhui'); await aller(p, `#/episode/${ids.ep}`); }, '.recap'],
+  ['Mon plan en feuille', (p) => p.locator('.ligne-plan').getByRole('button', { name: 'Mon plan', exact: true }).click(), '.feuille .contenu-plan'],
+  [MI_TIRAGE, async (p) => {
+    await tenirFeuille(p);
+    // Tenue, elle suit le doigt (en mouvement réduit aussi) : à mi-hauteur sous sa place.
+    await expect.poll(() => p.locator('.feuille').evaluate((f) => new DOMMatrixReadOnly(getComputedStyle(f).transform).m42)).toBeGreaterThan(100);
+  }, '.feuille .contenu-plan'],
+  ['Symptôme, étape 1', async (p) => {
+    await lacherFeuille(p);
+    await p.keyboard.press('Escape');
+    await expect(p.locator('.feuille')).toHaveCount(0);
+    await aller(p, '#/aujourdhui');
+    await aller(p, '#/symptome/nouveau');
+  }, '.titre-question'],
+  ['Historique', (p) => aller(p, '#/historique'), '.historique .semaine'],
+  ['Historique, un jour', (p) => aller(p, '#/historique/jour/2026-10-14'), '.aujourdhui .roue-choix'],
+  ['Soins', (p) => aller(p, '#/soins'), '.carte-prochain'],
+  ['Soins, un segment touché', (p) => p.getByRole('button', { name: 'Soins : Notes', exact: true }).click(), '.notes-en-vrac'],
+  ['Bien-être, par sa capsule d\'onglet', (p) => p.locator('.bas-flottant .onglets').getByRole('link', { name: 'Bien-être' }).click(), '.bien-etre .entrees .ligne-carte'],
+  ['Rendez-vous', (p) => aller(p, `#/rdv/${ids.rdv}`), '#rdv-date'],
+  ['En consultation', (p) => aller(p, `#/consultation/${ids.rdv}`), '.chiffres-consultation'],
+  ['Traitement', async (p) => { await aller(p, '#/soins'); await aller(p, `#/traitement/${ids.tr}`); }, '#tr-changement'],
+  ['Réglages', (p) => aller(p, '#/reglages'), '.reglages .a-propos'],
+  ['Sauvegarde', (p) => aller(p, '#/reglages/sauvegarde'), '.import .btn'],
+  ['Tout effacer', (p) => aller(p, '#/reglages/effacer'), '.effacer .btn'],
+  ['Réglages › Rappels', (p) => aller(p, '#/reglages/rappel'), '.heures-moment'],
+  ['Réglages › Le soir', (p) => aller(p, '#/reglages/journee'), '.ma-journee .avec-carres'],
+  ['Réglages › Moment difficile', (p) => aller(p, '#/reglages/moment-difficile'), '.reglage-respiration'],
+  ['Réglages › Me ressourcer', (p) => aller(p, '#/reglages/ressourcer'), '.ligne-interrupteur'],
+  ['Réglages › Émotions', (p) => aller(p, '#/reglages/emotions'), '.reglages-emotions .bouton-definition'],
+  ['Réglages › Aide iPhone', (p) => aller(p, '#/reglages/aide-iphone'), '.etapes'],
+  ['Réglages › Listes', (p) => aller(p, '#/reglages/listes'), '.listes .groupe'],
+  ['Réglages › une liste', (p) => aller(p, '#/reglages/listes/declencheur'), '.element-liste'],
+  ['Diagnostic', (p) => aller(p, '#/diagnostic'), '.diag dl'],
+  ['Analyse', (p) => aller(p, '#/analyse'), '.analyse .selecteur-periode'],
+  ['Comprendre, Explosions', (p) => aller(p, '#/comprendre/explosions'), '.comprendre figure.graphe'],
+  ['Export PSY', (p) => aller(p, '#/export-psy'), 'pre.apercu-export'],
+  ['Vue soignants', (p) => aller(p, '#/soignants'), 'canvas.apercu-page'],
+  ['Bien-être', (p) => aller(p, '#/bien-etre'), '.bien-etre .entrees .ligne-carte'],
+  ['Cohérence cardiaque', (p) => aller(p, '#/bien-etre/coherence'), '.lecteur-avant .reglages-lecteur'],
+  ['Programme', (p) => aller(p, '#/bien-etre/programme'), '.programme .seance-faite'],
+  ['Une séance du Programme', (p) => aller(p, '#/bien-etre/programme/respiration-carree'), '.lecteur-avant .reglages-lecteur'],
+  ['Me calmer vite', (p) => aller(p, '#/bien-etre/calmer'), '.entree-bien-etre .ligne-element'],
+  ['Le soupir', (p) => aller(p, '#/exercice/soupir'), '.lecteur-avant .reglages-lecteur'],
+  ['Minuteur silencieux', (p) => aller(p, '#/minuteur'), '.lecteur-avant .reglages-lecteur'],
+  ['Minuteur de concentration', (p) => aller(p, '#/concentration'), '.lecteur-avant .reglages-lecteur'],
+  ['Sons de fond', (p) => aller(p, '#/sons'), '.lecteur-avant .choix-son'],
+  ['Mes refuges', async (p) => {
+    await p.evaluate((r) => window.__carnet.repo.meta.ecrire('refuges', r), REFUGES);
+    await remonter(p, '#/refuges');
+  }, 'main.refuges .titres-refuges'],
+  ['Réglages de Mes refuges', (p) => p.locator('main.refuges').getByRole('link', { name: 'Modifier', exact: true }).click(), 'main.refuges-reglages #refuges-nom-0'],
+  ['Aujourd\'hui, Augmenter le contraste', async (p) => { await p.emulateMedia({ contrast: 'more' }); await aller(p, '#/aujourdhui'); }, '.aujourdhui .evenements-jour'],
+  ['Réglages, Augmenter le contraste', (p) => aller(p, '#/reglages'), '.reglages .a-propos'],
+];
+// La page défilée de 200 px (ou jusqu'au bout, si elle est plus courte) : la barre du haut en verre (elle l'est dès 48 px). Dans
+// WebKit, l'événement d'un défilement par script peut venir plusieurs images après lui (v13-design.spec.js, `defiler`) : on
+// l'attend, une seconde au plus, puis deux images.
+const defilerSousLaBarre = (p) => p.evaluate(async () => {
+  const avant = window.scrollY;
+  const evenement = new Promise((ok) => { window.addEventListener('scroll', ok, { once: true }); setTimeout(ok, 1000); });
+  window.scrollTo(0, 200);
+  if (window.scrollY !== avant) await evenement;
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+});
+// Les défauts hérités : pour chaque écran, la taille où chaque sorte de défaut commence. Relevés avec ce même test à la tâche 5,
+// les mêmes en clair et en sombre ; tous sont d'avant elle (elle ne touche qu'au verre et à ses contours, ni à la mise en page ni
+// à un fond opaque). Les débordements sont ceux de HERITES (plus haut ; v11 et avant), et ceux des écrans que le parcours ne voyait pas
+// encore : un autre jour et un jour de l'Historique (comme Aujourd'hui, plus « Revenir à aujourd'hui », une cible de 44 recouverte
+// à 33 px), le symptôme (comme l'épisode, dès 33 px), Soins par défaut (« mer. 7 oct. · 10:30 », dès 47). La feuille ouverte sur
+// un épisode rouvert hérite des débordements de l'épisode, dessous. « Tout effacer » n'y est plus : à 47 px, il ne défile que de
+// 33 px, et son grand titre s'arrêtait à mi-fondu (2,08:1 en clair, 3,07:1 en sombre), un défaut de la v13 (tâche 2), non hérité ;
+// corrigé à la relecture de la tâche 5 (les fondus finissent au bout d'une page courte, grand-titre.js, et v13-design.spec.js).
+// La liste est exacte : un défaut nouveau, ou qui commence plus tôt, échoue ; un défaut hérité qui commence plus tard, ou plus du
+// tout, doit y être mis à jour.
+const V13_HERITES = {
+  'Aujourd\'hui, défilé avec la barre': { debord: 47 }, 'Un autre jour': { debord: 40, cible: 33 }, 'Épisode, étape 1': { debord: 33 },
+  'Épisode rouvert': { debord: 33, cible: 53 }, 'Mon plan en feuille': { debord: 33 }, [MI_TIRAGE]: { debord: 33 }, 'Symptôme, étape 1': { debord: 33 },
+  'Historique': { debord: 53 }, 'Historique, un jour': { debord: 40, cible: 33 }, 'Soins': { debord: 47 }, 'Rendez-vous': { debord: 47 },
+  'En consultation': { debord: 40 }, 'Réglages': { debord: 53 }, 'Réglages › une liste': { cible: 23 },
+  'Vue soignants': { debord: 47 }, 'Aujourd\'hui, Augmenter le contraste': { debord: 47 }, 'Réglages, Augmenter le contraste': { debord: 53 },
+};
+// Les mots interdits, hors du vocabulaire figé : « Manque de sommeil » est un libellé de la liste des déclencheurs (vocabulaire.js,
+// jamais lissé ; l'épisode et Réglages › une liste l'affichent), et son « manque » n'est pas celui d'un jour manqué. Ce libellé
+// seul est retiré du texte lu ; tout autre « manque » reste une faute.
+const motsInterditsHorsVocabulaire = (page) => page.evaluate(() => {
+  const textes = [document.body.innerText];
+  for (const el of document.querySelectorAll('[aria-label], [aria-valuetext], [title], [placeholder]')) {
+    textes.push(...['aria-label', 'aria-valuetext', 'title', 'placeholder'].map((a) => el.getAttribute(a) || ''));
+  }
+  return textes.join('\n').replaceAll('Manque de sommeil', '');
+}).then(trouverInterdits);
+for (const schema of ['light', 'dark']) {
+  test(`v13 · le contrôle global sur chaque écran routé et les états de la v13 (feuille à mi-tirage, segments, onglets, contraste augmenté), ${schema === 'light' ? 'en clair' : 'en sombre'}, en mouvement réduit : rien ne bouge, aucun mot interdit ni violation de la CSP ; du texte par défaut à 53 px, la barre en verre : rien ne déborde de côté, contraste de 4,5:1, cibles de 44 pt, hors défauts hérités`, async ({ page }) => {
+    test.setTimeout(600000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ecouterMouvements(page);
+    const vus = {};
+    const routes = new Set();
+    const fautes = await parcourir(page, schema, async (nom) => {
+      routes.add(lireRoute(await page.evaluate(() => location.hash)).nom);
+      await defilerSousLaBarre(page);
+      await stabiliser(page);
+      const f = [...(await mouvements(page)).map((x) => `mouvement : ${x}`), ...(await motsInterditsHorsVocabulaire(page)).map((x) => `mot interdit : ${x}`)];
+      const modale = nom.startsWith('Mon plan en feuille') ? '.feuille' : null;
+      for (const taille of [17, 23, 33, 40, 47, 53]) {
+        await page.evaluate((t) => { document.documentElement.style.fontSize = t === 17 ? '' : `${t}px`; }, taille);
+        await defilerSousLaBarre(page);
+        await stabiliser(page);
+        const sortes = { debord: await debordements(page), contraste: await contrastesFaibles(page), cible: nom === MI_TIRAGE ? [] : await ciblesPetites(page, modale) };
+        for (const [sorte, liste] of Object.entries(sortes)) {
+          if (!liste.length) continue;
+          vus[nom] = { [sorte]: taille, ...vus[nom] };
+          if (!(taille >= (V13_HERITES[nom] || {})[sorte])) f.push(...liste.slice(0, 4).map((x) => `${taille} px : ${sorte} : ${x}`));
+        }
+      }
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.scrollTo(0, 0); });
+      await stabiliser(page);
+      f.push(...(await mouvements(page)).map((x) => `mouvement, au grand texte : ${x}`));
+      return f;
+    }, ECRANS_V13);
+    await page.emulateMedia({ contrast: 'no-preference' });
+    expect(fautes).toEqual({});
+    expect(vus, 'les défauts hérités, et la taille où ils commencent').toEqual(V13_HERITES);
+    expect([...routes].sort(), 'chaque route de l\'app').toEqual(ROUTES.map((r) => r.nom).sort());
+  });
+}
+
+// v13 (plan, tâche 5 ; spec §3.4 et §5.2) : le texte sur le verre (la barre du haut rangée, la capsule des onglets, la rangée
+// d'actions d'Aujourd'hui) garde 4,5:1, et ses icônes 3:1, quel que soit ce qui défile dessous : mesuré sur ECRANS_V13, la page
+// défilée, la barre en verre, au texte par défaut, à 33 et à 53 px, sur un aplat blanc puis noir posé sous le verre (les bornes
+// de tout ce que le contenu peut y faire passer ; contrastesSurVerre, controle.js), en clair et en sombre, au contraste normal
+// puis augmenté (ses deux derniers écrans). La capture de Playwright glisse une feuille de style dans la page : ce test passe
+// outre la CSP, que le test d'avant contrôle sur les mêmes écrans.
+test.describe('le texte sur le verre', () => {
+  test.use({ bypassCSP: true });
+  for (const schema of ['light', 'dark']) {
+    test(`v13 · le texte sur le verre, ${schema === 'light' ? 'en clair' : 'en sombre'} : 4,5:1 (3:1 pour une icône) sur le blanc et sur le noir qui passent dessous, du texte par défaut à 53 px, sur chaque écran de ECRANS_V13`, async ({ page }) => {
+      test.setTimeout(600000);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      let mesures = 0;
+      const fautes = await parcourir(page, schema, async (nom) => {
+        // La feuille ouverte, puis tenue : sous son voile, rien n'est mesuré (contrastesSurVerre). On n'y change pas la taille
+        // du texte : la feuille aurait à suivre ce changement juste avant d'être tenue (tenirFeuille ; relecture de la tâche 5).
+        if (nom.startsWith('Mon plan en feuille')) return [];
+        const f = [];
+        for (const taille of [17, 33, 53]) {
+          await page.evaluate((t) => { document.documentElement.style.fontSize = t === 17 ? '' : `${t}px`; }, taille);
+          await defilerSousLaBarre(page);
+          await stabiliser(page);
+          if (await page.locator('main > .barre-haut, .bas-flottant').count()) mesures += 1;
+          f.push(...(await contrastesSurVerre(page, ['#ffffff', '#000000'])).map((x) => `${taille} px : ${x}`));
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = ''; window.scrollTo(0, 0); });
+        return f;
+      }, ECRANS_V13);
+      await page.emulateMedia({ contrast: 'no-preference' });
+      expect(fautes).toEqual({});
+      expect(mesures, 'des écrans à verre mesurés').toBeGreaterThan(60);
+    });
+  }
+});
 
 // v11 (8/11) : la capsule du mot choisi, à la carte du bas (elle reste dans la carte, avant la flèche) et à l'écran 3 (elle tient
 // dans l'écran, et son texte, qui passe à la ligne s'il le faut, y reste). Rien ne défile de côté. En sombre, sans capsule, le

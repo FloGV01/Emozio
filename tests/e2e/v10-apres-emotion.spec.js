@@ -188,9 +188,10 @@ test('pas de section : un relevé rouvert, même après « Changer le mot » ; �
 test('discret, dans les deux thèmes et pour toutes les zones : du texte et un contour, aucun fond, aucune couleur de zone ; contrastes AA ; des cibles de 44', async ({ page }) => {
   test.setTimeout(60000);
   const vus = { light: new Set(), dark: new Set() };
-  // Le fond de l'app dans chaque thème, lu dans les jetons (v12 : #f2f2f7 et #000000 ; v12.1 : #f8f9fa et #080b0d).
+  // Le fond de l'écran dans chaque thème, lu dans les jetons (v12 : #f2f2f7 et #000000 ; v12.1 : #f8f9fa et #080b0d ; v13 :
+  // ces écrans gardent ceux de la v12.1, --moment-fond, quand le fond de l'app passe à la palette A).
   const { clair: jc, sombre: js } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
-  const FONDS = { light: jc.bg, dark: js.bg };
+  const FONDS = { light: jc['moment-fond'], dark: js['moment-fond'] };
   const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme });

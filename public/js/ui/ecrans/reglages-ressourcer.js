@@ -29,7 +29,7 @@ export function ReglagesRessourcer() {
   if (!reglage) return html`<main class="ecran fiche"><${Entete} titre="Me ressourcer" retour=${retour} /></main>`;
   return html`<main class="ecran fiche reglages-ressourcer">
     <${Entete} titre="Me ressourcer" retour=${retour} />
-    <ul class="liste carte carte-groupe">
+    <ul class="liste carte groupe">
       <li>
         <div class="ligne-interrupteur">
           <span class="ligne-libelle">${LIBELLE}</span>

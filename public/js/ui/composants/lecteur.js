@@ -501,7 +501,7 @@ export function Lecteur({ seance: exercice, mode = 'bien-etre', retour = '#/bien
       <${Interrupteur} etiquette=${etiquette} actif=${voixVoulue} surChanger=${changerVoix} />
     </div>
   </li>`;
-  const reglages = crise ? (voix || !seance.nuit) && html`<ul class="liste carte carte-groupe reglages-lecteur" aria-label="Réglages du lecteur">
+  const reglages = crise ? (voix || !seance.nuit) && html`<ul class="liste carte groupe reglages-lecteur" aria-label="Réglages du lecteur">
     ${!seance.nuit && html`<li>
       <div class="ligne-interrupteur">
         <span class="ligne-libelle" aria-hidden="true">Signal sonore</span>
@@ -510,7 +510,7 @@ export function Lecteur({ seance: exercice, mode = 'bien-etre', retour = '#/bien
     </li>`}
     ${ligneVoix('Lire les consignes à voix haute')}
   </ul>
-  <p class="note-carte-interne marge-interne">Pour cette fois seulement.</p>` : html`<ul class="liste carte carte-groupe reglages-lecteur" aria-label="Réglages du lecteur">
+  <p class="note-carte-interne marge-interne">Pour cette fois seulement.</p>` : html`<ul class="liste carte groupe reglages-lecteur" aria-label="Réglages du lecteur">
     ${ligneVoix('Lecture à voix haute')}
     <li class="ligne-interrupteur reglage-son">
       <span class="ligne-libelle" aria-hidden="true">Son</span>

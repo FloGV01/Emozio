@@ -53,11 +53,11 @@ export function BienEtre() {
   return html`<main class="ecran bien-etre">
     <${Entete} titre="Bien-être" />
     ${dernier && html`<${CarteReprendre} id=${dernier} />`}
-    ${favoris && favoris.length > 0 && html`<section class="carte carte-groupe" aria-labelledby="titre-favoris">
+    ${favoris && favoris.length > 0 && html`<section class="carte groupe" aria-labelledby="titre-favoris">
       <h2 class="titre-carte titre-etape" id="titre-favoris">Favoris</h2>
       <ul class="liste">${favoris.map((id) => html`<${LigneElement} key=${id} id=${id} retour=${RETOUR} />`)}</ul>
     </section>`}
-    ${favoris && html`<ul class="liste carte carte-groupe avec-carres entrees" aria-label="Entrées">
+    ${favoris && html`<ul class="liste carte groupe avec-carres entrees" aria-label="Entrées">
       ${LIGNES_ENTREES.map((x) => html`<li key=${x.id}><a class="ligne-carte" href=${x.href}>
         <${IconeLigne} icone=${x.icone} /><span class="ligne-libelle">${x.titre}</span>${Icones.chevron({ trait: 2 })}</a></li>`)}
     </ul>

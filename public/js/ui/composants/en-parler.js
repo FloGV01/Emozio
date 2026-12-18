@@ -67,7 +67,7 @@ function FeuilleEnParler({ store, element, carte, surFermer, retourFocus }) {
     </div>
     ${donnees && html`<div class="choix-rdv">
       ${donnees.aVenir.length > 0 && html`<h3 class="libelle-section">Ajouter à</h3>
-        <ul class="liste carte carte-groupe" aria-label="Rendez-vous à venir">${donnees.aVenir.map((r) => html`<li>
+        <ul class="liste carte groupe" aria-label="Rendez-vous à venir">${donnees.aVenir.map((r) => html`<li>
           <button type="button" class="ligne-carte ligne-rdv-liste" onClick=${() => ajouter(r)}>
             <span class="ligne-libelle">${nomRdv(r, carte)}</span><span class="ligne-valeur">${quandRdv(r)}</span></button></li>`)}</ul>`}
       <button type="button" class="btn-lien action" aria-expanded=${ouvert ? 'true' : 'false'} onClick=${() => setNouveau(!ouvert)}>

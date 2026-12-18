@@ -10,7 +10,7 @@ import { html, useState, useRef, useEffect, useLayoutEffect } from '../lib.js';
 import { Entete } from '../composants/entete.js';
 import { Segmente } from '../composants/segmente.js';
 import { Pastilles } from '../composants/pastilles.js';
-import { coche, libelleChoix } from '../composants/coche.js';
+import { libelleChoix } from '../composants/coche.js';
 import { Icones } from '../icones.js';
 import { PointsZones } from '../composants/zones.js';
 import { repo } from '../../donnees.js';
@@ -68,11 +68,11 @@ function Extrait({ ex }) {
 }
 const IconeMemo = () => html`<span class="icone-memo" role="img" aria-label="avec mémo vocal">${Icones.onde()}</span>`;
 
-// Bascule indépendante dans un groupe de pastilles (« Avec explosions », « Avec notes »).
+// Bascule indépendante dans un groupe de pastilles (« Avec explosions », « Avec notes ») ; choisie, sans coche (v13).
 function Bascules({ etiquette, choix, f, majF }) {
   return html`<div class="pastilles souples" role="group" aria-label=${etiquette}>
     ${choix.map((c) => html`<button type="button" class="pastille" aria-pressed=${f[c.cle] ? 'true' : 'false'}
-      onClick=${() => majF(c.cle)(!f[c.cle])}>${coche()}<span class="texte-pastille">${libelleChoix(c.libelle)}</span></button>`)}
+      onClick=${() => majF(c.cle)(!f[c.cle])}><span class="texte-pastille">${libelleChoix(c.libelle)}</span></button>`)}
   </div>`;
 }
 
@@ -148,7 +148,7 @@ export function Historique() {
       ? html`<p class="vide">${filtre ? 'Rien ne correspond.' : "Aucune journée notée pour l'instant."}</p>`
       : grouperParSemaine(jours, (j) => j.date).map((g) => html`<section class="semaine">
         <h2 class="titre-semaine">${formaterSemaine(g.lundi)}</h2>
-        <ul class="liste carte carte-groupe">${g.elements.map((j) => {
+        <ul class="liste carte groupe">${g.elements.map((j) => {
           const puces = phraseResume('jour', j, carte, { nExplosions: nExplosions(j.date) }).filter((s) => s.valeur);
           const emo = resumeEmotions(donnees.releves.get(j.date), 2, donnees.perso);
           const note = [];
@@ -185,7 +185,7 @@ export function Historique() {
       ? html`<p class="vide">${filtre ? 'Rien ne correspond.' : store === 'episodes' ? "Aucun épisode noté pour l'instant." : "Aucun symptôme noté pour l'instant."}</p>`
       : grouperParSemaine(liste, jourDe).map((g) => html`<section class="semaine">
         <h2 class="titre-semaine">${formaterSemaine(g.lundi)}</h2>
-        <ul class="liste carte carte-groupe">${g.elements.map((e) => html`<li><a class="ligne-carte ligne-hist" href=${versHash(route, { id: e.id })}>
+        <ul class="liste carte groupe">${g.elements.map((e) => html`<li><a class="ligne-carte ligne-hist" href=${versHash(route, { id: e.id })}>
           <span class="hist-corps">
             <span class="hist-date">${formaterJour(jourDe(e))}${e.heure ? ` · ${e.heure}` : ''}${avecMemo.has(`${store}:${e.id}`) && html`<${IconeMemo} />`}</span>
             <span class="hist-resume">${resume(e) || (store === 'episodes' ? 'Épisode' : 'Symptôme')}</span>

@@ -410,7 +410,7 @@ export function Aujourdhui({ date: dateRoute, depuisHistorique = false }) {
     ${date === aujourdhui && evenements && evenements.avecApresCoup && html`<a class="ligne-apres-coup-jour" href=${versHash('apres-coup-liste')}>
       <span>Après coup (TCC) · tes épisodes récents</span>${Icones.chevron({ trait: 2 })}</a>`}
 
-    ${!replie && html`<div class="replis carte carte-groupe">
+    ${!replie && html`<div class="replis carte groupe">
       ${repliNuitAffiche(journee, entree) && html`<${Repli} cle="nuit" titre=${NOM_NUIT} resume=${resumeNuit(entree)} icone="sommeil" resumeSous=${true}>
         <${ChampHeure} id="coucher" etiquette="Coucher" sous="la veille" valeur=${entree.heureCoucher} surChoix=${ecrire('heureCoucher')} />
         <${ChampHeure} id="lever" etiquette="Lever" valeur=${entree.heureLever} surChoix=${ecrire('heureLever')} />
@@ -437,7 +437,7 @@ export function Aujourdhui({ date: dateRoute, depuisHistorique = false }) {
 
     ${evenements && html`<section class="evenements-jour">
       <h2 class="titre-section">Ma journée</h2>
-      <ul class="liste-evenements carte carte-groupe">${lignesJournee()}</ul>
+      <ul class="liste-evenements carte groupe">${lignesJournee()}</ul>
       <a class="btn-lien action ajout-symptome" href="#/symptome/nouveau">${Icones.plus({ trait: 2 })}Symptôme</a>
       ${evenements.rdv && html`<a class="ligne-rdv" href=${versHash('rdv', { id: evenements.rdv.id })}>
         ${Icones.soins()}<span>Prochain RDV : ${libelleRdv(evenements.rdv, evenements.carte)}</span></a>`}
@@ -449,7 +449,7 @@ export function Aujourdhui({ date: dateRoute, depuisHistorique = false }) {
     ${confirmerEffacer && html`<${Confirmation} titre=${`Effacer la journée du ${formaterJour(date)} ?`}
       texte=${`Les épisodes, symptômes et émotions du moment de ce jour sont conservés.${evenements && evenements.avecMemo.has(`journal:${date}`) ? ' Le mémo vocal de cette journée est effacé aussi.' : ''}`}
       action="Effacer" surAnnuler=${() => setConfirmerEffacer(false)} surConfirmer=${effacerJournee} />`}
-    <div class="actions-flottantes">
+    <div class="actions-flottantes capsule-actions">
       <a class="action-bande moment-difficile" href="#/moment-difficile" aria-label="Moment difficile">
         ${Icones.respiration()}<span class="libelle-action">Moment difficile</span></a>
       ${date === aujourdhui && html`<a class="action-bande moment" href="#/moment" aria-label="Émotion du moment">

@@ -79,7 +79,9 @@ test('l\'accueil plein : « Reprendre », « Favoris », les cinq entrées, la l
   // Sur l'accueil, on lance : l'épingle est dans les listes et sur l'écran de départ.
   await expect(accueil(page).locator('.epingle')).toHaveCount(0);
   await expect(entrees(page)).toHaveText(['Me calmer vite', 'Dormir ou me rendormir', 'Me concentrer', 'Programme', 'Mes refuges']);
-  const cases = () => page.evaluate(() => [...document.querySelectorAll('main.bien-etre > *')].map((x) => { const r = x.getBoundingClientRect(); return [x.tagName, r.y, r.height]; }));
+  // v13 (spec §3.4, tâche 2) : la barre du haut (le titre compact), premier enfant de main, flotte sur le haut de l'écran
+  // sans y prendre de place ; elle n'est pas du contenu de l'accueil, l'ordre et les places se lisent sans elle.
+  const cases = () => page.evaluate(() => [...document.querySelectorAll('main.bien-etre > :not(.barre-haut)')].map((x) => { const r = x.getBoundingClientRect(); return [x.tagName, r.y, r.height]; }));
   const avant = await cases();
   expect(avant.map((x) => x[0])).toEqual(['HEADER', 'SECTION', 'SECTION', 'UL', 'P']);
   for (const [i, x] of avant.entries()) if (i) expect(x[1]).toBeGreaterThanOrEqual(avant[i - 1][1] + avant[i - 1][2]);

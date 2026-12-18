@@ -1,13 +1,13 @@
 import { html, useRef, useState } from '../lib.js';
-import { coche, libelleChoix } from './coche.js';
+import { coche as marqueCoche, libelleChoix } from './coche.js';
 import { decouperLibelle } from '../../domain/libelles.js';
 
 // Grille de choix : un toucher choisit, un second toucher sur le choix sélectionné l'efface.
 // L'écriture part au click (jamais au touchstart) pour qu'un défilement ne sélectionne rien.
-// Choisi : un aplat d'accent, graisse 600 et coche (sélection commune, composants.css ; v12 : plus de couleur de
-// rubrique). Une option peut porter son nom pour VoiceOver (`aria`) quand son libellé affiché est
-// découpé (« 4 h » et, en petit, « ou moins »).
-export function Pastilles({ etiquette, options, valeur, surChoix, colonnes = 3, classe = '', ariaPrefixe, surAjouter }) {
+// Choisi : un aplat d'accent, graisse 600 et anneau (sélection commune, composants.css ; v12 : plus de couleur de
+// rubrique ; v13 : plus de coche, sauf `coche` vrai, sur les écrans de l'émotion). Une option peut porter son nom pour
+// VoiceOver (`aria`) quand son libellé affiché est découpé (« 4 h » et, en petit, « ou moins »).
+export function Pastilles({ etiquette, options, valeur, surChoix, colonnes = 3, classe = '', ariaPrefixe, surAjouter, coche = false }) {
   return html`<div class=${`pastilles colonnes-${colonnes} ${classe}`} role="group" aria-label=${etiquette}>
     ${options.map((o) => {
       const choisi = valeur === o.valeur;
@@ -15,7 +15,7 @@ export function Pastilles({ etiquette, options, valeur, surChoix, colonnes = 3, 
       return html`<button type="button" class="pastille" aria-pressed=${choisi ? 'true' : 'false'}
         aria-label=${o.aria || (ariaPrefixe ? `${ariaPrefixe} ${o.libelle}` : null)}
         onClick=${() => surChoix(choisi ? null : o.valeur)}>
-        ${coche()}
+        ${coche && marqueCoche()}
         <span class="texte-pastille">${libelleChoix(principal)}${precision && html`<small>${libelleChoix(precision)}</small>`}</span>
       </button>`;
     })}

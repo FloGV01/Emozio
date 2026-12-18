@@ -6,7 +6,9 @@ import { canaux, contraste, jetons, FAMILLES_ROUE } from '../aides/couleurs.js';
 // v7 (1/9) · Fondations 2b : la sélection commune (fond -fill, texte -on, 600, coche, AA) sur tous les choix, en
 // clair et en sombre, avec la couleur de la famille d'émotions, et la couleur action sans teinte ; la barre d'onglets
 // neutre. v12 (3/9) : les rubriques et les parcours n'ont plus de couleur, un choix fait est un aplat d'accent (l'action),
-// et un choix non fait est transparent, avec son contour (v12.1 : le fond --surface, avec son contour). Données inventées. Horloge : jeudi 15 octobre 2026, 21:00
+// et un choix non fait est transparent, avec son contour (v12.1 : le fond --surface, avec son contour). v13 (spec 2026-12-14,
+// §2.1 b) : un choix fait n'a plus de coche, mais l'anneau de 2 px (--anneau-choix), avec l'accent comme avec la couleur d'une
+// famille ; seuls les écrans de l'émotion gardent la coche. Données inventées. Horloge : jeudi 15 octobre 2026, 21:00
 // (390 × 844).
 const { clair, sombre } = jetons(readFileSync(new URL('../../public/css/tokens.css', import.meta.url), 'utf8'));
 const rgb = (hex) => `rgb(${canaux(hex).join(', ')})`;
@@ -19,9 +21,12 @@ const TEINTES = {
   'teinte-sommeil': null, 'teinte-humeur': null,
   ...Object.fromEntries(FAMILLES_ROUE.map((f) => [`emo-${f}`, `emo-${f}`])),
 };
-const attendu = (t, couleur) => (couleur
-  ? { fond: rgb(t[`c-${couleur}-fill`]), texte: rgb(t[`c-${couleur}-on`]) }
-  : { fond: rgb(t.action), texte: rgb(t['action-on']) });
+// v13 : l'anneau de 2 px d'un choix fait, sapin en clair, transparent en sombre.
+const anneauDe = (t) => `${t['anneau-choix'] === 'transparent' ? 'rgba(0, 0, 0, 0)' : rgb(t['anneau-choix'])} 0px 0px 0px 2px inset`;
+const attendu = (t, couleur) => ({
+  ...(couleur ? { fond: rgb(t[`c-${couleur}-fill`]), texte: rgb(t[`c-${couleur}-on`]) } : { fond: rgb(t.action), texte: rgb(t['action-on']) }),
+  anneau: anneauDe(t),
+});
 const contourDe = (t) => `${rgb(t.contour)} 0px 0px 0px 1px inset`;
 
 test.beforeEach(async ({ page }) => {
@@ -32,70 +37,88 @@ test.beforeEach(async ({ page }) => {
 
 // Style final d'un choix (après le fondu de 150 ms) et de sa coche, de 15 ou 16 px (arrondie : à une place hors du pixel
 // entier, WebKit la mesure à 16,000008).
+// v13 (tâche 3) : dans un segmenté, le pouce, frère du bouton, glisse d'un choix à l'autre ; tant que le rail porte
+// data-glisse, le choix fait ne peint rien, c'est le pouce qui peint. On attend donc les animations du rail entier, jusqu'à
+// ce qu'il soit posé (lu juste après le toucher sur « 7 j », au milieu du glissement, le fond du choix était transparent).
 const styleDe = (loc) => loc.evaluate(async (e) => {
-  await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+  const zone = e.closest('.rail-segmente') || e;
+  for (let tour = 0; tour < 20; tour++) {
+    const enCours = zone.getAnimations({ subtree: true });
+    if (!enCours.length && !zone.hasAttribute('data-glisse')) break;
+    await Promise.all(enCours.map((a) => a.finished.catch(() => {})));
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
   const s = getComputedStyle(e);
   const coche = e.querySelector(':scope > .coche');
   const svg = coche && coche.querySelector('svg');
   const petit = e.querySelector('small');
+  const sr = zone !== e && !zone.hasAttribute('data-sans-pouce') ? getComputedStyle(zone) : null;
   return {
     fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, contour: s.boxShadow,
     coche: Boolean(coche && getComputedStyle(coche).display !== 'none' && Math.round(svg.getBoundingClientRect().width) >= 15 && Math.round(svg.getBoundingClientRect().width) <= 16),
     trait: svg ? svg.getAttribute('stroke-width') : null,
     petit: petit ? getComputedStyle(petit).color : null,
+    rail: sr && [sr.backgroundColor, sr.boxShadow],
   };
 });
-function verifierChoisi(s, { fond, texte }, quoi, graisse = '600') {
+// Choisi : le fond, le texte, la graisse et l'anneau attendus ; la coche (au trait de 3) seulement sur les écrans de l'émotion
+// (`coche`, v13).
+function verifierChoisi(s, { fond, texte, anneau, coche = false }, quoi, graisse = '600') {
   expect(s.fond, `${quoi} : fond`).toBe(fond);
   expect(s.texte, `${quoi} : texte`).toBe(texte);
   expect(s.graisse, `${quoi} : graisse`).toBe(graisse);
-  expect(s.coche, `${quoi} : coche`).toBe(true);
-  expect(s.trait, `${quoi} : coche au trait de 3`).toBe('3');
+  expect(s.contour, `${quoi} : anneau`).toBe(anneau);
+  expect(s.coche, `${quoi} : ${coche ? 'coche' : 'sans coche (v13)'}`).toBe(coche);
+  if (coche) expect(s.trait, `${quoi} : coche au trait de 3`).toBe('3');
   expect(contraste(s.fond, s.texte), `${quoi} : AA`).toBeGreaterThanOrEqual(4.5);
   if (s.petit) expect(contraste(s.petit, s.fond), `${quoi} : précision`).toBeGreaterThanOrEqual(4.5);
 }
 // Non choisi (v12) : le fond d'un choix non fait (--fond-choix : transparent en v12, --surface en v12.1, sur une carte comme
 // sur le fond de l'écran), avec son contour, en 400, sans coche ; son texte AA sur ce fond. Sur les écrans de l'émotion, un
-// fond plein (`plein`), sans contour.
+// fond plein (`plein`), sans contour. v13 (tâche 3) : dans un segmenté sur une ligne (`rail`), le rail porte le fond --surface
+// et le contour, et le segment non choisi ne peint rien ; son texte se lit sur le fond du rail.
 function verifierNonChoisi(s, quoi, { t, plein = null }) {
   const fond = plein || rgb(t.surface);
-  expect(s.fond, `${quoi} : fond`).toBe(fond);
-  if (!plein) expect(s.contour, `${quoi} : contour`).toBe(contourDe(t));
+  if (s.rail) {
+    expect(s.rail, `${quoi} : le rail porte le fond et le contour`).toEqual([fond, contourDe(t)]);
+    expect([s.fond, s.contour], `${quoi} : le segment ne peint rien`).toEqual(['rgba(0, 0, 0, 0)', 'none']);
+  } else {
+    expect(s.fond, `${quoi} : fond`).toBe(fond);
+    if (!plein) expect(s.contour, `${quoi} : contour`).toBe(contourDe(t));
+  }
   expect(s.graisse, `${quoi} : graisse`).toBe('400');
   expect(s.coche, `${quoi} : sans coche`).toBe(false);
   expect(contraste(fond, s.texte), `${quoi} : AA`).toBeGreaterThanOrEqual(4.5);
 }
 
-// Un choix fait, construit dans la page pour chaque teinte (et sans teinte), avec une précision ; sa coche est celle
-// de l'app (coche.js), prise sur un vrai bouton de l'écran : son trait est lu, pas supposé.
+// Un choix fait, construit dans la page pour chaque teinte (et sans teinte), avec une précision. v13 : sans coche (coche.js ne
+// la pose plus hors des écrans de l'émotion), son anneau est lu, avec la couleur d'une famille comme avec l'accent.
 const choixParTeinte = async (page) => {
-  await expect(page.locator('[role="group"] button > .coche').first()).toBeAttached();
+  await expect(page.locator('[role="group"] button[aria-pressed]').first()).toBeAttached();
+  expect(await page.locator('[role="group"] button > .coche').count()).toBe(0);
   return page.evaluate((classes) => classes.map((classe) => {
     const g = document.createElement('div');
     g.className = classe ? `pastilles ${classe}` : 'pastilles';
     const b = document.createElement('button');
     b.className = 'pastille';
     b.setAttribute('aria-pressed', 'true');
-    const coche = document.querySelector('[role="group"] button > .coche').cloneNode(true);
-    const svg = coche.querySelector('svg');
     const texte = document.createElement('span');
     texte.className = 'texte-pastille';
     const petit = document.createElement('small');
     petit.textContent = 'précision';
     texte.append('Choix', petit);
-    b.append(coche, texte);
+    b.append(texte);
     g.append(b);
     document.querySelector('.ecran').append(g);
     const [s, sp] = [getComputedStyle(b), getComputedStyle(petit)];
-    const r = { classe, fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, petit: sp.color,
-      coche: getComputedStyle(coche).display !== 'none' && Math.round(svg.getBoundingClientRect().width) >= 15 && Math.round(svg.getBoundingClientRect().width) <= 16,
-      trait: svg.getAttribute('stroke-width') };
+    const r = { classe, fond: s.backgroundColor, texte: s.color, graisse: s.fontWeight, petit: sp.color, contour: s.boxShadow,
+      coche: b.querySelector('.coche') !== null, trait: null };
     g.remove();
     return r;
   }), [...Object.keys(TEINTES), null]);
 };
 
-test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill, -on), 600 (700 pour un chiffre), coche, AA ; non choisi : le fond --surface (v12.1), contour, sans coche, en 400', async ({ page }) => {
+test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill, -on), 600 (700 pour un chiffre), l\'anneau de 2 px sans coche (v13), AA ; non choisi : le fond --surface (v12.1), contour, sans coche, en 400', async ({ page }) => {
   const id = await creerEpisode(page, COLERE);
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
@@ -127,12 +150,15 @@ test('sélection commune, en clair et en sombre : l\'accent (une famille : -fill
     await expect(bureau).toHaveAttribute('aria-pressed', 'false');
     verifierNonChoisi(await styleDe(bureau), `${schema} Bureau effacé`, { t });
 
-    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec la coche.
+    // Période de l'Analyse, sur le fond de l'écran : couleur action, avec l'anneau (v13 ; la coche avant). v13 (tâche 3) : un
+    // segmenté en rail ; « Tout », non choisi, ne peint rien, le rail porte le fond et le contour.
     await aller(page, '#/analyse');
     const periode = groupe(page, 'Période');
     await periode.getByRole('button', { name: 'Période : 7 j' }).click();
     verifierChoisi(await styleDe(periode.getByRole('button', { name: 'Période : 7 j' })), attendu(t, null), `${schema} 7 j`);
-    verifierNonChoisi(await styleDe(periode.getByRole('button', { name: 'Période : Tout' })), `${schema} Tout`, { t });
+    const tout = await styleDe(periode.getByRole('button', { name: 'Période : Tout' }));
+    expect(tout.rail, `${schema} Tout : dans un rail (v13)`).not.toBeNull();
+    verifierNonChoisi(tout, `${schema} Tout`, { t });
 
     // Dans un parcours : l'accent (v12 : plus de couleur de l'épisode) ; une précision en petit reste lisible ; un chiffre
     // choisi est en 700.
@@ -187,10 +213,12 @@ test('v12.1 : un choix non fait et un champ ont le fond --surface, avec leur con
   }
 });
 
-// v12 (4/9, spec §5.4) : la barre d'onglets façon iOS. Fond --barre, filet de 0,5 en haut (sur Aujourd'hui, la bande du bas
-// le porte au-dessus d'elle) ; icônes de 25 au trait, libellés de 10 en 500, en --text-2 ; l'onglet actif en --accent-texte,
-// avec son icône pleine et son libellé en 600, sans pilule.
-test('barre d\'onglets façon iOS, en clair et en sombre : fond --barre, icônes de 25 ; l\'onglet actif en --accent-texte, icône pleine et libellé en 600, sans pilule', async ({ page }) => {
+// v12 (4/9, spec §5.4) : la barre d'onglets façon iOS. Icônes de 25 au trait, libellés de 10 en 500, en --text-2 ; l'onglet
+// actif en --accent-texte, avec son icône pleine et son libellé en 600, sans pilule.
+// v13 (spec §3.4, tâche 2) : la barre devient une capsule de verre flottante, de 64 (le fond --verre, translucide, au lieu de
+// --barre ; ni bord ni filet du haut, mais le contour de verre et l'ombre de la maquette). Le contraste des libellés se lit
+// sur --bg : le verre est le fond de la page à 70 % (66 % en sombre), sur ce qui défile dessous, flouté.
+test('barre d\'onglets façon iOS, en clair et en sombre : la capsule de verre de 64 (v13), icônes de 25 ; l\'onglet actif en --accent-texte, icône pleine et libellé en 600, sans pilule', async ({ page }) => {
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
     await page.emulateMedia({ colorScheme: schema });
@@ -220,17 +248,19 @@ test('barre d\'onglets façon iOS, en clair et en sombre : fond --barre, icônes
         };
       });
       const quoi = `${schema} · ${hash}`;
-      expect(r.fond, quoi).toBe(rgb(t.barre));
+      const verre = canaux(t.verre);
+      expect(r.fond, quoi).toBe(`rgba(${verre.slice(0, 3).join(', ')}, ${Number(t.verre.match(/[\d.]+\)$/)[0].slice(0, -1))})`);
       expect(r.bord, quoi).toBe('0px');
-      expect(r.filet, quoi).toBe(hash === '#/aujourdhui' ? 'none' : `${rgb(t.line)} 0px 0.5px 0px 0px inset`);
-      expect(r.hauteur).toBe(50);
+      // Le contour de verre (0,5 tout autour, 1 en haut) et l'ombre, partout (la bande du bas ne la touche plus).
+      expect(r.filet, quoi).toMatch(/inset, .* 0px 1px 0px 0px inset, .* 0px 10px 30px 0px$/);
+      expect(r.hauteur).toBe(64);
       expect(r.onglets.map((o) => o.nom)).toEqual(['Aujourd\'hui', 'Analyse', 'Bien-être', 'Soins', 'Réglages']);
       for (const o of r.onglets) {
         expect(o.classe, `${o.nom} : aucune teinte`).toBe('onglet');
         expect([o.icone, o.taille, o.pilule], `${quoi} · ${o.nom}`).toEqual(['25×25', '10px', 'rgba(0, 0, 0, 0)']);
         if (o.actif) expect([o.couleur, o.graisse, o.pleine], `${quoi} · ${o.nom}`).toEqual([rgb(t['accent-texte']), '600', true]);
         else expect([o.couleur, o.graisse, o.pleine], `${quoi} · ${o.nom}`).toEqual([rgb(t['text-2']), '500', false]);
-        expect(contraste(o.couleur, rgb(t.barre)), `${quoi} · ${o.nom}`).toBeGreaterThanOrEqual(4.5);
+        expect(contraste(o.couleur, rgb(t.bg)), `${quoi} · ${o.nom}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   }
@@ -302,25 +332,26 @@ test('un toucher ne déplace pas les voisins : Sommeil, Traitement pris, « C\'�
   }
 });
 
-test('boutons à coche faits à la main, en clair et en sombre : « C\'était vers… » (à l\'encre), Rappels et filtres de l\'Historique (coche, 600, AA)', async ({ page }) => {
+test('boutons de choix faits à la main, en clair et en sombre : « C\'était vers… » (à l\'encre, avec sa coche : écrans de l\'émotion gelés), Rappels et filtres de l\'Historique (anneau, 600, AA ; sans coche depuis la v13)', async ({ page }) => {
   for (const schema of ['light', 'dark']) {
     const t = schema === 'dark' ? sombre : clair;
     await page.emulateMedia({ colorScheme: schema });
     // « C'était vers… » ; « Maintenant » est choisi tant qu'aucune heure ne l'est. v9 : sur l'écran noir de l'émotion, dans
     // les deux thèmes, un choix non fait avait le --surface du thème sombre ; v11 (8/11) : l'écran suit le thème, et un
     // choix non fait a le --surface du thème (blanc en clair, le même qu'avant en sombre), sans contour. v12 : un choix fait
-    // y est à l'encre, le plein des ronds (--moment-plein), jamais en accent ni en couleur Humeur.
+    // y est à l'encre, le plein des ronds (--moment-plein), jamais en accent ni en couleur Humeur. v13 : ces écrans sont gelés
+    // aux valeurs de la v12.1 (--moment-surface) ; leur choix fait garde sa coche, sans anneau visible.
     await aller(page, '#/moment');
     const vue = page.getByRole('dialog', { name: 'Émotion du moment' });
     const bouton = vue.locator('.ligne-date > .btn-lien');
     if (await bouton.getAttribute('aria-expanded') !== 'true') await bouton.click();
     const vers = vue.getByRole('group', { name: 'C\'était vers…' });
-    const encre = { fond: rgb(t['moment-plein']), texte: rgb(t['moment-plein-on']) };
+    const encre = { fond: rgb(t['moment-plein']), texte: rgb(t['moment-plein-on']), anneau: 'rgba(0, 0, 0, 0) 0px 0px 0px 2px inset', coche: true };
     verifierChoisi(await styleDe(vers.getByRole('button', { name: 'Maintenant', exact: true })), encre, `${schema} vers Maintenant`);
     await vers.getByRole('button', { name: '12 h', exact: true }).click();
     verifierChoisi(await styleDe(vers.getByRole('button', { name: '12 h', exact: true })), encre, `${schema} vers 12 h`);
     const maintenant = await styleDe(vers.getByRole('button', { name: 'Maintenant', exact: true }));
-    verifierNonChoisi(maintenant, `${schema} vers Maintenant non choisi`, { t, plein: rgb(t.surface) });
+    verifierNonChoisi(maintenant, `${schema} vers Maintenant non choisi`, { t, plein: rgb(t['moment-surface']) });
     expect(maintenant.contour, `${schema} vers Maintenant non choisi : sans contour`).toMatch(/^rgba\(0, 0, 0, 0\) /);
     await vue.getByRole('button', { name: 'Fermer', exact: true }).click();
 
@@ -368,6 +399,11 @@ const debordements = (page) => page.evaluate(() => {
 });
 
 test('en grand texte (19, 21, 23), aucun choix ne déborde de sa boîte : Soins, Historique, Comprendre ; ses voisins ne bougent pas', async ({ page }) => {
+  // 68 touchers, et après chacun boites() attend que le groupe soit posé : depuis la v13 (tâche 3), le pouce d'un segmenté
+  // glisse au ressort vers le choix fait (mesuré : 333 à 400 ms par toucher). Mesuré : 18,4 s avant la tâche 3, 28,2 s seul
+  // après, 30,9 s dans la suite complète, au-delà des 30 s par défaut. Son délai à lui, comme les tests longs de v7-controle ;
+  // aucune vérification n'est allégée.
+  test.setTimeout(90000);
   // [écran, groupe, ses choix] : chaque choix est fait tour à tour.
   const CAS = [
     ['#/soins', 'Soins', ['Rendez-vous', 'Notes', 'Traitement']],

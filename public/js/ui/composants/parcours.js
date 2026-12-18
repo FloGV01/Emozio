@@ -1,4 +1,4 @@
-import { html, useEffect } from '../lib.js';
+import { html, useEffect, useLayoutEffect } from '../lib.js';
 import { Icones } from '../icones.js';
 import { etatApp } from '../../store.js';
 import { useGesteRetour } from './geste-retour.js';
@@ -10,6 +10,27 @@ export function usePleinEcran() {
     etatApp.maj({ parcoursOuvert: true });
     return () => etatApp.maj({ parcoursOuvert: false });
   }, []);
+}
+
+// La barre d'état au-dessus d'un écran plein qui n'a pas le fond de l'app : les écrans de l'émotion (gelés à la v12.1) et
+// « Réveil la nuit » (noir). Corrections d'après la relecture finale de la v13 (17/12) : index.html n'a pas
+// d'apple-mobile-web-app-status-bar-style, donc, dans l'app installée, c'est iOS qui peint la barre, à la couleur de theme-color ;
+// à celle de l'app, elle faisait une bande sapin au-dessus du noir. (Des développeurs rapportent que Safari 26 lit plutôt le fond
+// de l'élément fixe du haut : ces écrans, fixes et opaques, y ont déjà le leur. À voir sur l'iPhone.) Tant que l'écran est ouvert, chacune des deux balises (une par
+// thème, choisie par le système : rien à écouter quand le thème change) prend donc le fond de l'écran ; elle retrouve le sien
+// quand il part, quel que soit le chemin (Fermer, Terminer, le geste, un lien, le retour sur Aujourd'hui). Les couleurs sont en
+// valeurs, une balise ne lisant pas les jetons : tests/unit/jetons.test.js les tient égales à ceux de tokens.css.
+// `fonds` : { clair, sombre }, une constante ; null : rien ne change.
+export const FOND_EMOTION = { clair: '#f8f9fa', sombre: '#080b0d' };
+export const FOND_NUIT = { clair: '#000000', sombre: '#000000' };
+export function useBarreEtat(fonds) {
+  useLayoutEffect(() => {
+    if (!fonds) return undefined;
+    const balises = [...document.querySelectorAll('meta[name="theme-color"]')];
+    const avant = balises.map((b) => b.content);
+    for (const b of balises) b.content = /dark/.test(b.getAttribute('media')) ? fonds.sombre : fonds.clair;
+    return () => balises.forEach((b, i) => { b.content = avant[i]; });
+  }, [fonds]);
 }
 
 // Cadre d'un parcours plein écran (ma journée, épisode, symptôme, consultation) : Fermer, nom, repère d'étapes en points.
@@ -29,6 +50,7 @@ export function usePleinEcran() {
 // difficile, il garde sa typographie : son nom et son titre en grand restent en 600 (composants.css).
 export function CadreParcours({ titre, etape, nbEtapes = 0, surFermer, sousTitre, pied, icone, noir = false, relecture = false, crise = false, children }) {
   usePleinEcran();
+  useBarreEtat(noir ? FOND_NUIT : null);
   useGesteRetour(relecture ? surFermer : null);
   const recap = etape === 'recap';
   const etatRepere = (i) => (recap || i < etape ? 'fait' : i === etape ? 'en-cours' : null);

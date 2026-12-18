@@ -70,8 +70,8 @@ export function Soins() {
         <${DerniereFois} derniere=${derniereFois(prochain, donnees.rdv, aujourdhui)} questions=${prochain.questions}
           surReprendre=${(q) => repo.rdv.modifier(prochain.id, { questions: reprendreQuestion(prochain, q) })} />
       </section>`}
-      ${autres.length > 0 && html`<ul class="liste carte carte-groupe">${autres.map(ligne)}</ul>`}
-      ${passes.length > 0 && html`<h2 class="libelle-section passes">Passés</h2><ul class="liste carte carte-groupe">${passes.map(ligne)}</ul>`}`;
+      ${autres.length > 0 && html`<ul class="liste carte groupe">${autres.map(ligne)}</ul>`}
+      ${passes.length > 0 && html`<h2 class="libelle-section passes">Passés</h2><ul class="liste carte groupe">${passes.map(ligne)}</ul>`}`;
   } else if (onglet === 'notes') {
     contenu = html`<${NotesEnVrac} />`;
   } else {
@@ -82,7 +82,7 @@ export function Soins() {
       <a class="btn-lien action ajout-lien" href="#/traitement/nouveau">${Icones.plus({ trait: 2 })}Changement</a>
       ${liste.length === 0
         ? html`<p class="vide">Aucun changement noté pour l'instant.</p>`
-        : html`<ul class="liste carte carte-groupe">${liste.map((t) => html`<li><a class="ligne-carte ligne-hist" href=${versHash('traitement', { id: t.id })}>
+        : html`<ul class="liste carte groupe">${liste.map((t) => html`<li><a class="ligne-carte ligne-hist" href=${versHash('traitement', { id: t.id })}>
             <span class="hist-corps">
               <span class="hist-date">${formaterJourAbrege(t.date)}${avecMemo.has(`traitements:${t.id}`) && html`<${IconeMemo} />`}</span>
               <span class="hist-resume">${[t.changement || '·', t.effetRessenti ? libelle(carte, t.effetRessenti) : '·'].join(' · ')}</span>

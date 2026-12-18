@@ -24,7 +24,9 @@ const texteSur = (n) => Array.from({ length: n }, (_, i) => `ligne ${i + 1}`).jo
 
 // v11 (2/11, spec §13) : le soir ne tient plus sans défiler ; tout ce qu'il faut toucher passe au-dessus de la bande, la
 // page défilée.
-test('le soir à 390 × 797, en clair et en sombre : la bande du bas est pleine et collée aux onglets ; la page défile jusqu\'au dernier repli, chaque carte au-dessus de la bande', async ({ page }) => {
+// v13 (spec §3.4, tâche 2) : la bande devient une rangée de capsules de verre, 10 au-dessus de la capsule des onglets, sans
+// fond à elle ; le toucher entre deux boutons reste à la rangée (rien ne passe à la page dessous).
+test('le soir à 390 × 797, en clair et en sombre : la rangée d\'actions 10 au-dessus des onglets (v13), qui garde les touchers entre ses boutons ; la page défile jusqu\'au dernier repli, chaque carte au-dessus de la rangée', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 797 });
   for (const schema of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: schema });
@@ -35,19 +37,18 @@ test('le soir à 390 × 797, en clair et en sombre : la bande du bas est pleine 
     const bande = page.locator('.actions-flottantes');
     const cadre = await bande.boundingBox();
     const onglets = await page.getByRole('navigation', { name: 'Navigation principale' }).boundingBox();
-    // Collée : aucun jour entre la bande et la barre d'onglets.
-    expect(Math.abs(cadre.y + cadre.height - onglets.y)).toBeLessThanOrEqual(0.5);
-    // Fond plein, celui des onglets (v12, spec §5.4 : une seule matière en bas, --barre ; celui de la page jusqu'à la v11) : le
-    // texte ne passe plus entre les boutons, ni à la vue ni au toucher.
+    // 10 au-dessus de la capsule des onglets (v13 ; collée jusqu'à la v12.1).
+    expect(Math.round(onglets.y - (cadre.y + cadre.height))).toBe(10);
+    // Sans fond à elle (chaque bouton porte son verre ; la bande pleine --barre de la v12 n'est plus) ; entre deux boutons, le
+    // toucher reste à la rangée.
     const fond = await bande.evaluate((b) => {
       const s = getComputedStyle(b);
       const premier = b.firstElementChild.getBoundingClientRect();
       const entre = document.elementFromPoint(premier.right + 2, premier.top + premier.height / 2);
-      return { couleur: s.backgroundColor, image: s.backgroundImage, onglets: getComputedStyle(document.querySelector('nav.onglets')).backgroundColor, entre: Boolean(entre && entre.closest('.actions-flottantes')) };
+      return { couleur: s.backgroundColor, image: s.backgroundImage, entre: Boolean(entre && entre.closest('.actions-flottantes')) };
     });
     expect(fond.image).toBe('none');
-    expect(fond.couleur).toBe(fond.onglets);
-    expect(fond.couleur).toMatch(/^rgb\(/);
+    expect(fond.couleur).toBe('rgba(0, 0, 0, 0)');
     expect(fond.entre).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // La page défile jusqu'au dernier repli : les points positifs et « Notes libres » passent au-dessus de la bande.
